@@ -116,7 +116,7 @@
 
   <!-- Barra Superior -->
   <header class="bg-white border-b border-slate-200/90 sticky top-0 z-30 shadow-2xs">
-    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+    <div class="max-w-full mx-auto px-3 sm:px-4 lg:px-5 h-16 flex items-center justify-between gap-4">
       <div class="flex items-center gap-3">
         <div class="w-10 h-10 rounded-xl bg-brand-500 text-white flex items-center justify-center shadow-sm shadow-brand-500/30">
           <i data-lucide="layers" class="w-5 h-5"></i>
@@ -167,7 +167,7 @@
   </header>
 
   <!-- Contenido Principal -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="flex-1 max-w-full w-full mx-auto px-3 sm:px-4 lg:px-5 py-6 space-y-6">
 
     <!-- Tarjetas KPI Resumen -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
@@ -1881,6 +1881,36 @@
       }
     }
 
+    // Orden visual de columnas de la Base Principal (los datos y exportaciones no cambian)
+    function getDisplayHeaders() {
+      const h = EXPECTED_HEADERS.filter(x => x !== 'Tipo Trabajo' && x !== 'Cliente');
+      const i = h.indexOf('País / Empresa');
+      if (i === -1) return EXPECTED_HEADERS.slice();
+      h.splice(i, 0, 'Tipo Trabajo', 'Cliente');
+      return h;
+    }
+
+    // Estado anterior calculado desde el Historial de Estados (aplica a todas las filas)
+    function getPreviousEstadoFromHistory(rec) {
+      const current = String(rec['Estado'] || '').trim().toLowerCase();
+      const items = String(rec['Historial de Estados'] || '').split(';').map(x => x.trim()).filter(Boolean);
+      const entries = [];
+      items.forEach((item, idx) => {
+        const m = item.match(/Estado:\s*(.*?)\s+Usuario:/i) || item.match(/Estado:\s*(.+)$/i);
+        if (!m) return;
+        const estado = String(m[1] || '').trim();
+        if (!estado) return;
+        entries.push({ estado, ts: extractHistoryTimestampMs(item), idx });
+      });
+      if (entries.length === 0) return null;
+      const allTs = entries.every(e => e.ts !== null);
+      if (allTs) entries.sort((a, b) => (a.ts - b.ts) || (a.idx - b.idx));
+      for (let i = entries.length - 1; i >= 0; i--) {
+        if (entries[i].estado.toLowerCase() !== current) return entries[i];
+      }
+      return null;
+    }
+
     function renderTableHeaders() {
       const masterHead = document.getElementById('masterTableHead');
       const actionHeaderHtml = `<th class="py-3.5 px-2.5 whitespace-nowrap sticky left-0 z-30 bg-slate-100 border-r border-slate-200 text-center text-slate-800" title="Acción"></th>`;
@@ -1889,7 +1919,7 @@
         ? '<i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-brand-600 inline"></i>'
         : '<i data-lucide="arrow-up-narrow-wide" class="w-3.5 h-3.5 text-brand-600 inline"></i>';
 
-      masterHead.innerHTML = actionHeaderHtml + EXPECTED_HEADERS.map((header, idx) => {
+      masterHead.innerHTML = actionHeaderHtml + getDisplayHeaders().map((header, idx) => {
         const displayLabel = DISPLAY_HEADER_ALIASES[header] || header;
 
         if (idx === 0) {
@@ -3108,7 +3138,7 @@
           </td>
         `;
 
-        const cellsHtml = EXPECTED_HEADERS.map((header, idx) => {
+        const cellsHtml = getDisplayHeaders().map((header, idx) => {
           const val = rec[header] || '';
 
           if (idx === 0) {
@@ -3155,9 +3185,15 @@
           }
 
           if (header === 'Estado') {
-            const statusChangeHint = !isSavedToday && rec._statusUpdatedAt && rec._prevEstado
-              ? `<span class="block text-[10px] font-medium text-slate-500 mt-0.5" title="Actualizado a las ${escapeHtml(rec._statusUpdatedAt)}">Antes: ${escapeHtml(rec._prevEstado.toUpperCase())}</span>`
-              : '';
+            let statusChangeHint;
+            if (!isSavedToday && rec._statusUpdatedAt && rec._prevEstado) {
+              statusChangeHint = `<span class="block text-[10px] font-medium text-slate-500 mt-0.5" title="Actualizado a las ${escapeHtml(rec._statusUpdatedAt)}">Antes: ${escapeHtml(rec._prevEstado.toUpperCase())}</span>`;
+            } else {
+              const prev = getPreviousEstadoFromHistory(rec);
+              statusChangeHint = prev
+                ? `<span class="block text-[10px] font-medium text-slate-500 mt-0.5" title="Según Historial de Estados">Antes: ${escapeHtml(prev.estado.toUpperCase())}</span>`
+                : `<span class="block text-[10px] font-medium text-slate-400 mt-0.5" title="Sin estado anterior en el historial">Antes: -</span>`;
+            }
             return `<td class="py-3 px-3.5 whitespace-nowrap">${renderStatusBadge(val)}${statusChangeHint}</td><td class="py-3 px-3.5 whitespace-nowrap"><span class="px-2.5 py-1 rounded-lg text-[11px] border ${dil.badgeCls} inline-flex items-center gap-1 font-mono whitespace-nowrap" title="Indicador visual basado en Fecha Estado (${escapeHtml(rec['Fecha Estado'] || '-')})">${dil.texto}</span></td>`;
           }
 
