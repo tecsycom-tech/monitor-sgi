@@ -914,6 +914,14 @@
       return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
     }
 
+    // Un registro está "coordinado" si tiene la marca COORDINADO (de cualquier día)
+    // o si su estado guardado en DATA ya es COORDINADO.
+    function isCoordinadoPersistente(rec) {
+      if (!rec) return false;
+      return String(rec._savedEstadoToday || '').toUpperCase().trim() === 'COORDINADO' ||
+        String(rec['Estado'] || '').toUpperCase().trim() === 'COORDINADO';
+    }
+
     function applySavedTodayStatesToMaster() {
       const today = getTodayDdMmYyyy();
       let changed = false;
@@ -939,13 +947,13 @@
       masterRecords.forEach(rec => {
         const orderId = String(rec['Nº'] || '').trim();
         const info = latestByOrderToday.get(orderId);
-        const isLocalCoordinadoToday =
-          String(rec._savedEstadoToday || '').toUpperCase().trim() === 'COORDINADO' &&
-          rec._savedEstadoDate === today;
+        // COORDINADO es persistente: no expira por día. Solo se libera cuando el sistema
+        // trae un estado original distinto de AGENDADA (ver carga de extracción).
+        const isLocalCoordinadoToday = isCoordinadoPersistente(rec);
 
         const localTs = parseFechaPeru(rec._virtualUpdatedAt || rec._updatedAt);
         const infoTs = parseFechaPeru(info && info.fechaHora);
-        const localCoordinadoIsNewer = isLocalCoordinadoToday && localTs && (!infoTs || localTs >= infoTs);
+        const localCoordinadoIsNewer = isLocalCoordinadoToday && (!infoTs || !localTs || localTs >= infoTs);
 
         if (info && !localCoordinadoIsNewer) {
           rec._savedEstadoToday = info.estado;
@@ -958,6 +966,11 @@
         } else if (isLocalCoordinadoToday) {
           if (String(rec['Estado'] || '').toUpperCase().trim() !== 'COORDINADO') {
             rec['Estado'] = 'COORDINADO';
+            changed = true;
+          }
+          if (String(rec._savedEstadoToday || '').toUpperCase().trim() !== 'COORDINADO') {
+            rec._savedEstadoToday = 'COORDINADO';
+            rec._savedEstadoDate = rec._savedEstadoDate || today;
             changed = true;
           }
         } else if (rec._savedEstadoDate && rec._savedEstadoDate !== today) {
@@ -2697,16 +2710,20 @@
             delete existingRec._missingDetectedAt;
           }
 
-          const hasCoordinadoToday =
-            String(existingRec._savedEstadoToday || '').toUpperCase().trim() === 'COORDINADO' &&
-            existingRec._savedEstadoDate === todayStr;
+          // COORDINADO persistente (sin importar el día): mientras el estado original del
+          // sistema siga en AGENDADA se muestra COORDINADO con su observación; si el sistema
+          // trae cualquier otro estado, se libera y se respeta el estado nuevo.
+          const hasCoordinadoToday = isCoordinadoPersistente(existingRec);
 
           const incomingEstadoUpper = String(rec['Estado'] || '').toUpperCase().trim();
           const incomingIsAgendada = incomingEstadoUpper === 'AGENDADA';
+          const incomingIsCoordinado = incomingEstadoUpper === 'COORDINADO';
 
-          if (hasCoordinadoToday && incomingIsAgendada) {
+          if (hasCoordinadoToday && (incomingIsAgendada || incomingIsCoordinado)) {
             rec['Estado'] = 'COORDINADO';
             existingRec['Estado'] = 'COORDINADO';
+            existingRec._savedEstadoToday = 'COORDINADO';
+            existingRec._savedEstadoDate = existingRec._savedEstadoDate || todayStr;
           } else if (hasCoordinadoToday && !incomingIsAgendada) {
             delete existingRec._savedEstadoToday;
             delete existingRec._savedEstadoDate;
@@ -3116,7 +3133,7 @@
         const isRecent = Boolean(rec._isRecent);
         const isMissing = Boolean(rec._missingInMegalogic);
         const isTimeAlert = Boolean(dil.isAlert);
-        const isSavedToday = Boolean(rec._savedEstadoToday && rec._savedEstadoDate === todayStr);
+        const isSavedToday = Boolean(rec._savedEstadoToday && (rec._savedEstadoDate === todayStr || isCoordinadoPersistente(rec)));
 
         const rowBg = isMissing
           ? 'row-missing-alert'
