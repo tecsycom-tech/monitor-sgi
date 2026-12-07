@@ -283,7 +283,7 @@
         </div>
 
         <div class="flex items-center gap-3 self-end sm:self-center flex-wrap">
-          <span id="pasteAutoClearBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="El cuadro de pegado se limpiará automáticamente cuando pasen 10 minutos con contenido">
+          <span id="pasteAutoClearBadge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200" title="El cuadro de pegado se limpiará automáticamente cuando pasen 3 minutos con contenido">
             <i data-lucide="timer" class="w-3.5 h-3.5 text-amber-600"></i>
             <span id="pasteAutoClearText">Auto-limpieza en 10:00</span>
           </span>
@@ -2160,7 +2160,7 @@
         if (textarea && textarea.value.trim().length > 0) {
           clearTextarea();
           dismissComparison();
-          showToast('El cuadro de pegado se limpió automáticamente tras 10 minutos.', 'info');
+          showToast('El cuadro de pegado se limpió automáticamente tras 3 minutos.', 'info');
         }
       }, PASTE_AUTO_CLEAR_MS);
     }
