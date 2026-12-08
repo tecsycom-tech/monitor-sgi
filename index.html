@@ -114,6 +114,59 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
+  <!-- Modal Resumen de Cierre Operativo -->
+  <div id="resumenCierreModal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]" onclick="closeResumenCierreModal()"></div>
+    <div class="relative bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="flex items-center justify-between gap-3 px-5 py-4 bg-slate-900 text-white">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-brand-500 text-white flex items-center justify-center shrink-0">
+            <i data-lucide="file-bar-chart-2" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm sm:text-base font-extrabold">Resumen de Cierre Operativo</h3>
+            <p class="text-xs text-slate-300 truncate">Reporte consolidado con tiempos de asignación por cuadrilla</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeResumenCierreModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 cursor-pointer" title="Cerrar">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-3 text-xs">
+        <div class="flex items-center gap-1.5">
+          <label for="rcFechaInput" class="font-bold text-slate-600">Fecha:</label>
+          <input id="rcFechaInput" type="text" onchange="generateResumenCierreText()" placeholder="dd/mm/yyyy" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold text-slate-800 outline-none focus:border-brand-500" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label for="rcSedeInput" class="font-bold text-slate-600">Sede:</label>
+          <input id="rcSedeInput" type="text" oninput="this.value=this.value.toUpperCase(); generateResumenCierreText()" value="CHICLAYO" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold uppercase text-slate-800 outline-none focus:border-brand-500" />
+        </div>
+        <div class="flex items-center gap-1.5">
+          <label for="rcMetaInput" class="font-bold text-slate-600">Meta (%):</label>
+          <input id="rcMetaInput" type="number" step="0.5" min="1" max="100" value="55" onchange="generateResumenCierreText()" class="w-20 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-mono font-bold text-slate-800 outline-none focus:border-brand-500" />
+        </div>
+        <button type="button" onclick="generateResumenCierreText()" class="ml-auto inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Recalcular
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scrollbar flex-1">
+        <textarea id="rcOutputTextarea" readonly rows="20" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 bg-slate-50 text-xs sm:text-sm font-mono text-slate-900 leading-relaxed outline-none resize-y"></textarea>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-200 bg-white">
+        <span class="text-[11px] text-slate-500">Formato listo para pegar en WhatsApp / Telegram</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeResumenCierreModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 cursor-pointer">Cerrar</button>
+          <button type="button" onclick="copyResumenCierre()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-white bg-brand-500 hover:bg-brand-600 shadow-xs cursor-pointer">
+            <i data-lucide="copy" class="w-4 h-4"></i> Copiar Resumen
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Plantillas de Gestión -->
   <div id="gestionModal" class="fixed inset-0 z-40 hidden items-center justify-center p-3 sm:p-6">
     <div class="absolute inset-0 bg-slate-900/50" onclick="closeGestionModal()"></div>
@@ -191,6 +244,11 @@
     </nav>
 
       <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap justify-end">
+        <button id="btnResumenCierre" type="button" onclick="openResumenCierreModal()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-900 bg-amber-100 border border-amber-300 hover:bg-amber-200 transition shadow-2xs cursor-pointer" title="Generar resumen de cierre operativo y tiempos de asignación por cuadrilla">
+          <i data-lucide="file-bar-chart-2" class="w-4 h-4 text-brand-600"></i>
+          <span>Resumen Cierre</span>
+        </button>
+
         <button id="btnSyncSheet" type="button" onclick="syncBitacoraFromGoogleSheet(true)" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition cursor-pointer" title="Sincronizar hoja DATA y bitácoras con Google Sheets">
           <i data-lucide="refresh-cw" class="w-4 h-4 text-brand-500"></i>
           <span class="hidden md:inline">Sincronizar</span>
@@ -957,7 +1015,8 @@
           !document.getElementById('bitacoraModal').classList.contains('hidden') ||
           !document.getElementById('confirmClearModal').classList.contains('hidden') ||
           !document.getElementById('confirmRemoveMissingModal').classList.contains('hidden') ||
-          !document.getElementById('missingMegalogicModal').classList.contains('hidden');
+          !document.getElementById('missingMegalogicModal').classList.contains('hidden') ||
+          !document.getElementById('resumenCierreModal').classList.contains('hidden');
 
         const recentlyEdited = (Date.now() - lastLocalChangeAt) < SYNC_GRACE_MS;
         if (!anyModalOpen && !isSyncingDataSheet && !pendingDataSheetPush && !recentlyEdited) {
@@ -2057,7 +2116,7 @@
 
     function renderTableHeaders() {
       const masterHead = document.getElementById('masterTableHead');
-      const actionHeaderHtml = `<th class="py-3.5 px-2.5 whitespace-nowrap sticky left-0 z-30 bg-slate-100 border-r border-slate-200 text-center text-slate-800" title="Acción"></th>`;
+      const actionHeaderHtml = `<th class="py-2.5 px-2.5 whitespace-nowrap sticky left-0 z-30 bg-slate-100 border-r border-slate-200 text-center text-slate-800" title="Acción"></th>`;
 
       const sortIcon = durationSortDirection === 'desc'
         ? '<i data-lucide="arrow-down-wide-narrow" class="w-3.5 h-3.5 text-brand-600 inline"></i>'
@@ -2067,12 +2126,12 @@
         const displayLabel = DISPLAY_HEADER_ALIASES[header] || header;
 
         if (idx === 0) {
-          return `<th class="py-3.5 px-3.5 whitespace-nowrap sticky left-[116px] z-30 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] text-slate-800">${escapeHtml(displayLabel)}</th>`;
+          return `<th class="py-2.5 px-3.5 whitespace-nowrap sticky left-[116px] z-30 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] text-slate-800">${escapeHtml(displayLabel)}</th>`;
         }
         if (header === 'Estado') {
           return `
-            <th class="py-3.5 px-3.5 whitespace-nowrap text-slate-800">${escapeHtml(displayLabel)}</th>
-            <th class="py-3.5 px-3.5 whitespace-nowrap text-brand-600 select-none">
+            <th class="py-2.5 px-3.5 whitespace-nowrap text-slate-800">${escapeHtml(displayLabel)}</th>
+            <th class="py-2.5 px-3.5 whitespace-nowrap text-brand-600 select-none">
               <button type="button" onclick="toggleDurationSort()" class="inline-flex items-center gap-1 font-bold text-brand-600 hover:text-brand-700 transition cursor-pointer" title="Registros con Duración ordenados ascendente por defecto (clic para alternar Descendente / Ascendente)">
                 <span>Duración</span>
                 ${sortIcon}
@@ -2083,15 +2142,15 @@
         const minWidthClass = (header === 'Dirección' || header === 'Suscripción' || header === 'Datos Técnicos' || header === 'Historial de Estados')
           ? 'min-w-[260px]'
           : '';
-        return `<th class="py-3.5 px-3.5 whitespace-nowrap ${minWidthClass}">${escapeHtml(displayLabel)}</th>`;
-      }).join('') + `<th class="py-3.5 px-3.5 whitespace-nowrap text-right">Ficha</th>`;
+        return `<th class="py-2.5 px-3.5 whitespace-nowrap ${minWidthClass}">${escapeHtml(displayLabel)}</th>`;
+      }).join('') + `<th class="py-2.5 px-3.5 whitespace-nowrap text-right">Ficha</th>`;
 
       const compHead = document.getElementById('compNewTableHead');
       compHead.innerHTML = EXPECTED_HEADERS.map((header, idx) => {
         if (idx === 0) {
-          return `<th class="py-2.5 px-3 whitespace-nowrap sticky left-0 z-30 bg-emerald-50 border-r border-emerald-200">${escapeHtml(header)}</th>`;
+          return `<th class="py-2 px-3 whitespace-nowrap sticky left-0 z-30 bg-emerald-50 border-r border-emerald-200">${escapeHtml(header)}</th>`;
         }
-        return `<th class="py-2.5 px-3 whitespace-nowrap">${escapeHtml(header)}</th>`;
+        return `<th class="py-2 px-3 whitespace-nowrap">${escapeHtml(header)}</th>`;
       }).join('');
 
       lucide.createIcons();
@@ -2989,7 +3048,7 @@
           const val = rec[header] || '';
           if (idx === 0) {
             return `
-              <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap sticky left-0 z-10 bg-white border-r border-emerald-200">
+              <td class="py-1.5 px-3 font-bold text-slate-900 whitespace-nowrap sticky left-0 z-10 bg-white border-r border-emerald-200">
                 <div class="flex items-center gap-1.5">
                   <span>${escapeHtml(val)}</span>
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-emerald-100 text-emerald-800">NUEVO</span>
@@ -2998,15 +3057,15 @@
             `;
           }
           if (header === 'Estado') {
-            return `<td class="py-2.5 px-3 whitespace-nowrap">${renderStatusBadge(val)}</td>`;
+            return `<td class="py-1.5 px-3 whitespace-nowrap">${renderStatusBadge(val)}</td>`;
           }
           if (header === 'Prioridad') {
-            return `<td class="py-2.5 px-3 whitespace-nowrap">${renderPriorityBadge(val)}</td>`;
+            return `<td class="py-1.5 px-3 whitespace-nowrap">${renderPriorityBadge(val)}</td>`;
           }
           const wrapClass = (header === 'Dirección' || header === 'Suscripción' || header === 'Datos Técnicos' || header === 'Historial de Estados')
             ? 'max-w-[280px] truncate'
             : 'whitespace-nowrap';
-          return `<td class="py-2.5 px-3 text-slate-700 ${wrapClass}" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
+          return `<td class="py-1.5 px-3 text-slate-700 ${wrapClass}" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
         }).join('');
 
         return `<tr class="hover:bg-emerald-50/40 transition">${cellsHtml}</tr>`;
@@ -3558,14 +3617,14 @@
               : (isRecent ? 'bg-[#FFF8F4]' : 'bg-white'));
 
         const actionCellHtml = `
-          <td class="py-3 px-2.5 whitespace-nowrap sticky left-0 z-10 ${stickyBg} group-hover:bg-slate-100/90 border-r ${isMissing || isTimeAlert ? 'border-rose-300' : 'border-slate-200'} text-center">
-            <button type="button" onclick="event.stopPropagation(); openActionStatusModal('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-white bg-brand-500 hover:bg-brand-600 transition shadow-2xs cursor-pointer" title="Cambiar estado / Guardar registro completo">
+          <td class="py-1.5 px-2.5 whitespace-nowrap sticky left-0 z-10 ${stickyBg} group-hover:bg-slate-100/90 border-r ${isMissing || isTimeAlert ? 'border-rose-300' : 'border-slate-200'} text-center">
+            <button type="button" onclick="event.stopPropagation(); openActionStatusModal('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-6.5 h-6.5 p-1 rounded-lg text-white bg-brand-500 hover:bg-brand-600 transition shadow-2xs cursor-pointer" title="Cambiar estado / Guardar registro completo">
               <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
             </button>
-            <button type="button" onclick="event.stopPropagation(); copyTelegramTemplate('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-white bg-sky-500 hover:bg-sky-600 transition shadow-2xs cursor-pointer ml-1" title="Copiar plantilla para Telegram">
+            <button type="button" onclick="event.stopPropagation(); copyTelegramTemplate('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-6.5 h-6.5 p-1 rounded-lg text-white bg-sky-500 hover:bg-sky-600 transition shadow-2xs cursor-pointer ml-1" title="Copiar plantilla para Telegram">
               <i data-lucide="send" class="w-3.5 h-3.5"></i>
             </button>
-            <button type="button" onclick="event.stopPropagation(); openGestionModal('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-white bg-violet-600 hover:bg-violet-700 transition shadow-2xs cursor-pointer ml-1" title="Plantillas de gestión (BO, Programación, SGI)">
+            <button type="button" onclick="event.stopPropagation(); openGestionModal('${escapeHtml(rec['Nº'])}')" class="inline-flex items-center justify-center w-6.5 h-6.5 p-1 rounded-lg text-white bg-violet-600 hover:bg-violet-700 transition shadow-2xs cursor-pointer ml-1" title="Plantillas de gestión (BO, Programación, SGI)">
               <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
             </button>
           </td>
@@ -3578,8 +3637,8 @@
             const wasUpdated = Boolean(rec._updatedAt && Array.isArray(rec._changedFields) && rec._changedFields.length > 0);
             const hasObs = Boolean(rec._virtualObservaciones);
             return `
-              <td class="py-3 px-3.5 whitespace-nowrap sticky left-[116px] z-10 ${stickyBg} group-hover:bg-slate-100/90 border-r ${isMissing || isTimeAlert ? 'border-rose-300' : 'border-slate-200'} shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                <div class="flex items-center gap-2">
+              <td class="py-1.5 px-3.5 whitespace-nowrap sticky left-[116px] z-10 ${stickyBg} group-hover:bg-slate-100/90 border-r ${isMissing || isTimeAlert ? 'border-rose-300' : 'border-slate-200'} shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
+                <div class="flex items-center gap-1.5">
                   <span class="font-bold ${isMissing || isTimeAlert ? 'text-rose-800' : 'text-slate-900'}">${escapeHtml(val)}</span>
                   ${hasObs ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-brand-100 text-brand-700 border border-brand-300" title="OBS: ${escapeHtml(rec._virtualObservaciones)}">OBS</span>` : ''}
                   ${isMissing ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white animate-pulse" title="Alerta: este registro ya no figura en el sistema Megalogic (detectado ${escapeHtml(rec._missingDetectedAt || '')})">OT NO FIGURA</span>` : ''}
@@ -3608,7 +3667,7 @@
               : '';
 
             return `
-              <td class="py-3 px-3.5 whitespace-nowrap font-mono text-slate-800">
+              <td class="py-1.5 px-3.5 whitespace-nowrap font-mono text-slate-800">
                 <div class="inline-flex items-center gap-1.5">
                   <span>${escapeHtml(val)}</span>
                   ${bitacoraBtn}
@@ -3620,34 +3679,34 @@
           if (header === 'Estado') {
             let statusChangeHint;
             if (!isSavedToday && rec._statusUpdatedAt && rec._prevEstado) {
-              statusChangeHint = `<span class="block text-[10px] font-medium text-slate-500 mt-0.5" title="Actualizado a las ${escapeHtml(rec._statusUpdatedAt)}">Antes: ${escapeHtml(rec._prevEstado.toUpperCase())}</span>`;
+              statusChangeHint = `<span class="block text-[10px] leading-tight font-medium text-slate-500" title="Actualizado a las ${escapeHtml(rec._statusUpdatedAt)}">Antes: ${escapeHtml(rec._prevEstado.toUpperCase())}</span>`;
             } else {
               const prev = getPreviousEstadoFromHistory(rec);
               statusChangeHint = prev
-                ? `<span class="block text-[10px] font-medium text-slate-500 mt-0.5" title="Según Historial de Estados">Antes: ${escapeHtml(prev.estado.toUpperCase())}</span>`
-                : `<span class="block text-[10px] font-medium text-slate-400 mt-0.5" title="Sin estado anterior en el historial">Antes: -</span>`;
+                ? `<span class="block text-[10px] leading-tight font-medium text-slate-500" title="Según Historial de Estados">Antes: ${escapeHtml(prev.estado.toUpperCase())}</span>`
+                : `<span class="block text-[10px] leading-tight font-medium text-slate-400" title="Sin estado anterior en el historial">Antes: -</span>`;
             }
-            return `<td class="py-3 px-3.5 whitespace-nowrap">${renderStatusBadge(val)}${statusChangeHint}</td><td class="py-3 px-3.5 whitespace-nowrap"><span class="px-2.5 py-1 rounded-lg text-[11px] border ${dil.badgeCls} inline-flex items-center gap-1 font-mono whitespace-nowrap" title="Indicador visual basado en Fecha Estado (${escapeHtml(rec['Fecha Estado'] || '-')})">${dil.texto}</span></td>`;
+            return `<td class="py-1.5 px-3.5 whitespace-nowrap">${renderStatusBadge(val)}${statusChangeHint}</td><td class="py-1.5 px-3.5 whitespace-nowrap"><span class="px-2 py-0.5 rounded-lg text-[11px] border ${dil.badgeCls} inline-flex items-center gap-1 font-mono whitespace-nowrap" title="Indicador visual basado en Fecha Estado (${escapeHtml(rec['Fecha Estado'] || '-')})">${dil.texto}</span></td>`;
           }
 
           if (header === 'Prioridad') {
-            return `<td class="py-3 px-3.5 whitespace-nowrap">${renderPriorityBadge(val)}</td>`;
+            return `<td class="py-1.5 px-3.5 whitespace-nowrap">${renderPriorityBadge(val)}</td>`;
           }
 
           if (header === 'Fecha Solicitud') {
             const info = parseFechaSolicitudTurno(val);
             if (!info.turno) {
-              return `<td class="py-3 px-3.5 text-slate-700 whitespace-nowrap" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
+              return `<td class="py-1.5 px-3.5 text-slate-700 whitespace-nowrap" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
             }
             const t = info.turno;
-            return `<td class="py-3 px-3.5 whitespace-nowrap" style="border-left:4px solid ${t.border}" title="Turno ${t.id}: ${t.rango}">
+            return `<td class="py-1.5 px-3.5 whitespace-nowrap" style="border-left:4px solid ${t.border}" title="Turno ${t.id}: ${t.rango}">
               <span class="font-mono text-slate-800">${escapeHtml(String(val).replace(/^'+/, ''))}</span>
             </td>`;
           }
 
           if (header === 'Georeferencia' && val) {
             return `
-              <td class="py-3 px-3.5 whitespace-nowrap text-xs">
+              <td class="py-1.5 px-3.5 whitespace-nowrap text-xs">
                 <a href="https://www.google.com/maps?q=${encodeURIComponent(val)}" target="_blank" onclick="event.stopPropagation()" class="inline-flex items-center gap-1 text-brand-600 hover:text-brand-700 hover:underline font-mono font-semibold" title="Abrir en Google Maps">
                   <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0"></i>
                   ${escapeHtml(val)}
@@ -3657,22 +3716,22 @@
           }
 
           if (header === 'Cliente') {
-            return `<td class="py-3 px-3.5 whitespace-nowrap font-semibold text-slate-900">${escapeHtml(val)}</td>`;
+            return `<td class="py-1.5 px-3.5 whitespace-nowrap font-semibold text-slate-900">${escapeHtml(val)}</td>`;
           }
 
           const wrapClass = (header === 'Dirección' || header === 'Suscripción' || header === 'Datos Técnicos' || header === 'Historial de Estados')
             ? 'max-w-[300px] truncate'
             : 'whitespace-nowrap';
 
-          return `<td class="py-3 px-3.5 text-slate-700 ${wrapClass}" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
+          return `<td class="py-1.5 px-3.5 text-slate-700 ${wrapClass}" title="${escapeHtml(val)}">${escapeHtml(val)}</td>`;
         }).join('');
 
         return `
           <tr onclick="openDetailModal('${escapeHtml(rec['Nº'])}')" class="${rowBg} transition cursor-pointer group" ${cuadrillaBreak ? 'style="border-top:3px solid #94A3B8"' : ''}>
             ${actionCellHtml}
             ${cellsHtml}
-            <td class="py-3 px-3.5 whitespace-nowrap text-right">
-              <button type="button" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 group-hover:bg-brand-500 group-hover:text-white transition shadow-2xs">
+            <td class="py-1.5 px-3.5 whitespace-nowrap text-right">
+              <button type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-600 bg-slate-100 group-hover:bg-brand-500 group-hover:text-white transition shadow-2xs">
                 Ver ficha
               </button>
             </td>
@@ -3685,6 +3744,327 @@
       if (activeMainTab === 'mapa') {
         try { renderMapaOrdenes(false); } catch (e) { console.warn('Mapa:', e); }
       }
+    }
+
+    // ===== Resumen de Cierre Operativo y Tiempos de Asignación por Cuadrilla =====
+    function openResumenCierreModal() {
+      const fechaEl = document.getElementById('rcFechaInput');
+      if (fechaEl && !fechaEl.value.trim()) {
+        fechaEl.value = getTodayDdMmYyyy();
+      }
+      generateResumenCierreText();
+      const modal = document.getElementById('resumenCierreModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeResumenCierreModal() {
+      const modal = document.getElementById('resumenCierreModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyResumenCierre() {
+      const txt = document.getElementById('rcOutputTextarea').value;
+      if (!txt.trim()) {
+        showToast('No hay contenido generado para copiar.', 'warning');
+        return;
+      }
+      copyTextToClipboard(txt).then(() => {
+        showToast('Resumen de cierre copiado al portapapeles.', 'success');
+      });
+    }
+
+    function extractShortTechName(cuadrillaRaw) {
+      const s = String(cuadrillaRaw || '').trim().toUpperCase();
+      if (!s) return 'SIN CUADRILLA';
+      const cleaned = s.replace(/^P\s*\d+\s+TECSYCOM\s+SGI\s+/i, '').trim();
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      if (parts.length >= 3) {
+        return `${parts[0]} ${parts[parts.length - 2]}`;
+      }
+      return cleaned || s;
+    }
+
+    function extractZonaFromRecord(rec) {
+      const dir = String(rec['Dirección'] || '').trim();
+      const m = dir.match(/\(([^,)]+)/);
+      if (m && m[1]) return m[1].trim().toUpperCase();
+      const loc = String(rec['Localidad'] || '').trim();
+      if (loc) return loc.split(/[,/]/)[0].trim().toUpperCase();
+      const sec = String(rec['Sector Operativo'] || '').trim();
+      return (sec || 'SIN ZONA').toUpperCase();
+    }
+
+    function extractAssignmentEventsForCuadrilla(rec, targetDateStr) {
+      const events = [];
+      const hist = String(rec['Historial de Estados'] || '');
+      const items = hist.split(';').map(x => x.trim()).filter(Boolean);
+
+      items.forEach(item => {
+        if (!/Estado:\s*Asignada\b/i.test(item)) return;
+        const mDate = item.match(/Fecha:\s*(\d{2}\/\d{2}\/\d{4})\s+(\d{2}:\d{2}(?::\d{2})?)/i);
+        if (!mDate) return;
+        const fechaSolo = mDate[1];
+        const horaSolo = mDate[2];
+        if (targetDateStr && fechaSolo !== targetDateStr) return;
+
+        let cuad = '';
+        const mCuad = item.match(/Cuadrilla Asignada:\s*(.+)$/i);
+        if (mCuad) {
+          cuad = mCuad[1].trim();
+        } else {
+          cuad = String(rec['Cuadrilla'] || '').trim();
+        }
+        if (!cuad) return;
+
+        const dt = parseFechaPeru(`${fechaSolo} ${horaSolo}`);
+        if (!dt) return;
+
+        events.push({
+          cuadrilla: cuad.toUpperCase(),
+          orden: String(rec['Nº'] || '').trim(),
+          codigo: String(rec['Cod Seguimiento Cliente'] || '').trim(),
+          fecha: fechaSolo,
+          hora: horaSolo,
+          ts: dt.getTime()
+        });
+      });
+
+      return events;
+    }
+
+    function formatDiffHorasMinutos(diffMs) {
+      const totalMin = Math.max(0, Math.round(diffMs / 60000));
+      const h = Math.floor(totalMin / 60);
+      const m = totalMin % 60;
+      if (h > 0 && m > 0) return `${h} hora${h === 1 ? '' : 's'} y ${m} minuto${m === 1 ? '' : 's'}`;
+      if (h > 0) return `${h} hora${h === 1 ? '' : 's'}`;
+      return `${m} minuto${m === 1 ? '' : 's'}`;
+    }
+
+    function ordinalEtiqueta(n) {
+      if (n === 1) return '1ER';
+      if (n === 2) return '2DA';
+      if (n === 3) return '3RA';
+      return `${n}TA`;
+    }
+
+    function generateResumenCierreText() {
+      const targetDate = (document.getElementById('rcFechaInput').value || getTodayDdMmYyyy()).trim();
+      const sede = (document.getElementById('rcSedeInput').value || 'CHICLAYO').trim().toUpperCase();
+      const metaPct = parseFloat(document.getElementById('rcMetaInput').value) || 55.0;
+
+      const records = masterRecords.filter(r => !r._missingInMegalogic);
+      const totalAsignados = records.length;
+
+      const isFinalizado = (est) => ['FINALIZADA', 'COMPLETADA', 'ATENDIDA', 'CERRADA'].includes(est);
+      const isReprograma = (est) => est === 'REPROGRAMA' || est === 'REGESTIÓN' || est === 'REGESTION';
+      const isCancelado = (est) => (
+        est.includes('CANCEL') || est.includes('ANULAD') || est.includes('SUSPEND') ||
+        ['CLIENTE DESISTE', 'AUSENTE', 'NO CONTESTA', 'SIN COBERTURA', 'DUPLICADA', 'DATOS ERRONEOS', 'ZONA PELIGROSA'].includes(est)
+      );
+
+      let finalizadosCount = 0;
+      let reprogramadosCount = 0;
+      let canceladosCount = 0;
+      const tecnicosSet = new Set();
+      const noCerradasDetalle = [];
+      const zonaStats = new Map();
+      const cuadStats = new Map();
+
+      records.forEach(rec => {
+        const est = String(rec['Estado'] || '').toUpperCase().trim();
+        const cuadFull = String(rec['Cuadrilla'] || '').trim().toUpperCase();
+        if (cuadFull) tecnicosSet.add(cuadFull);
+
+        const techShort = extractShortTechName(cuadFull);
+        const zona = extractZonaFromRecord(rec);
+
+        if (!zonaStats.has(zona)) zonaStats.set(zona, { total: 0, efec: 0, rep: 0, canc: 0 });
+        if (!cuadStats.has(techShort)) cuadStats.set(techShort, { full: cuadFull, total: 0, efec: 0, rep: 0, canc: 0 });
+
+        const zObj = zonaStats.get(zona);
+        const cObj = cuadStats.get(techShort);
+        zObj.total++;
+        cObj.total++;
+
+        if (isFinalizado(est)) {
+          finalizadosCount++;
+          zObj.efec++;
+          cObj.efec++;
+        } else if (isReprograma(est)) {
+          reprogramadosCount++;
+          zObj.rep++;
+          cObj.rep++;
+          noCerradasDetalle.push({ rec, tipo: 'REPROGRAMA', est });
+        } else if (isCancelado(est)) {
+          canceladosCount++;
+          zObj.canc++;
+          cObj.canc++;
+          noCerradasDetalle.push({ rec, tipo: 'CANCELADO', est });
+        }
+      });
+
+      const activosCount = tecnicosSet.size;
+      const pctEfectividad = totalAsignados > 0 ? (finalizadosCount / totalAsignados) * 100 : 0;
+      const pctReprog = totalAsignados > 0 ? (reprogramadosCount / totalAsignados) * 100 : 0;
+      const pctCancel = totalAsignados > 0 ? (canceladosCount / totalAsignados) * 100 : 0;
+      const efecPorTec = activosCount > 0 ? (finalizadosCount / activosCount) : 0;
+      const productividadOperativa = totalAsignados > 0
+        ? ((finalizadosCount + reprogramadosCount + canceladosCount) / totalAsignados) * 100
+        : 0;
+
+      const metaOtNecesarias = Math.ceil((metaPct / 100) * totalAsignados);
+      const faltantesMeta = Math.max(0, metaOtNecesarias - finalizadosCount);
+      const brechaPct = metaPct - pctEfectividad;
+
+      const lines = [];
+      lines.push(`*REPORTE DE CIERRE OPERATIVO — PERÚ FIBRA*`);
+      lines.push(`📅 Fecha: ${targetDate} | Sede: ${sede}`);
+      lines.push('');
+
+      // 1. RECUENTO GENERAL DEL DÍA
+      lines.push(`*1. RECUENTO GENERAL DEL DÍA*`);
+      lines.push(`- Asignados: ${totalAsignados} OT (${activosCount} técnico${activosCount === 1 ? '' : 's'} activo${activosCount === 1 ? '' : 's'})`);
+      lines.push(`- Finalizados (Efectivos): ${finalizadosCount} OT (*${pctEfectividad.toFixed(1)}%* — Meta: ${metaPct.toFixed(1)}%)`);
+      lines.push(`- Productividad operativa: *${productividadOperativa.toFixed(1)}%* (${efecPorTec.toFixed(1)} efec/téc)`);
+      lines.push(`- Reprogramados: ${reprogramadosCount} (${pctReprog.toFixed(1)}%) | Cancelados: ${canceladosCount} (${pctCancel.toFixed(1)}%)`);
+      lines.push('');
+
+      // 2. MOTIVO DE CIERRE POR DEBAJO DEL OBJETIVO
+      lines.push(`*2. MOTIVO DE CIERRE POR DEBAJO DEL OBJETIVO (${metaPct.toFixed(0)}%)*`);
+      if (totalAsignados === 0) {
+        lines.push(`No hay órdenes registradas en la base actual.`);
+      } else if (brechaPct > 0) {
+        lines.push(`El cierre quedó *${brechaPct.toFixed(1)}%* por debajo de la meta (faltaron *${faltantesMeta} instalaci${faltantesMeta === 1 ? 'ón' : 'ones'}* para llegar a ${metaOtNecesarias} OT).`);
+      } else {
+        lines.push(`El cierre superó la meta por *+${Math.abs(brechaPct).toFixed(1)}%* (${finalizadosCount} de ${metaOtNecesarias} OT requeridas).`);
+      }
+      lines.push('');
+
+      const totalNoCerradas = reprogramadosCount + canceladosCount;
+      lines.push(`*Distribución por estado de no cierre:*`);
+      lines.push(`1. *Reprogramaciones:* ${reprogramadosCount} OT (${pctReprog.toFixed(1)}% del total asignado).`);
+      lines.push(`2. *Cancelaciones:* ${canceladosCount} OT (${pctCancel.toFixed(1)}% del total asignado).`);
+      lines.push('');
+
+      lines.push(`*Detalle completo de observaciones en OT no cerradas (${noCerradasDetalle.length} OT):*`);
+      if (noCerradasDetalle.length === 0) {
+        lines.push(`- Sin OT reprogramadas o canceladas registradas.`);
+      } else {
+        const obsGrouped = new Map();
+        noCerradasDetalle.forEach(({ rec, tipo, est }) => {
+          const dni = normalizeExactDni(rec['Número Documento']);
+          const bit = findBitacoraMatchesForDni(dni);
+          let obs = String(rec._virtualObservaciones || rec['OBSERVACIONES'] || '').trim();
+          if (!obs && bit) {
+            const srcRows = tipo === 'REPROGRAMA' ? bit.reprogramaRows : bit.canceladosRows;
+            if (srcRows && srcRows.length > 0) {
+              obs = String(srcRows[srcRows.length - 1]['OBSERVACIONES'] || '').trim();
+            }
+          }
+          if (!obs) {
+            obs = String(rec['Motivo de Cancelación'] || rec['Motivo Regestión'] || rec['Motivo'] || est).trim();
+          }
+          obs = obs.toUpperCase();
+          const key = `${obs}@@${tipo}`;
+          if (!obsGrouped.has(key)) obsGrouped.set(key, { obs, tipo, count: 0 });
+          obsGrouped.get(key).count++;
+        });
+
+        obsGrouped.forEach(({ obs, tipo, count }) => {
+          const pctNoCerr = totalNoCerradas > 0 ? ((count / totalNoCerradas) * 100).toFixed(1) : '0.0';
+          lines.push(`- *${obs}:* ${count} caso${count === 1 ? '' : 's'} (${pctNoCerr}% de las no cerradas) [${tipo}]`);
+        });
+      }
+      lines.push('');
+
+      // 3. ZONAS QUE MÁS IMPACTARON EL RESULTADO
+      lines.push(`*3. ZONAS QUE MÁS IMPACTARON EL RESULTADO*`);
+      const zonasBrecha = Array.from(zonaStats.entries())
+        .map(([zona, st]) => {
+          const req = Math.ceil((metaPct / 100) * st.total);
+          const deficit = Math.max(0, req - st.efec);
+          const pct = st.total > 0 ? Math.round((st.efec / st.total) * 100) : 0;
+          return { zona, ...st, deficit, pct };
+        })
+        .filter(z => z.deficit > 0 || (z.rep + z.canc) > 0)
+        .sort((a, b) => (b.deficit - a.deficit) || ((b.rep + b.canc) - (a.rep + a.canc)));
+
+      if (zonasBrecha.length === 0) {
+        lines.push(`- Todas las zonas cumplieron con la meta operativa.`);
+      } else {
+        zonasBrecha.forEach(z => {
+          lines.push(`- *${z.zona}:* ${z.efec}/${z.total} (${z.pct}%) — déficit de ${z.deficit} OT (Rep: ${z.rep}, Canc: ${z.canc}).`);
+        });
+      }
+      lines.push('');
+
+      // 4. CUADRILLAS CON MAYOR BRECHA VS META
+      lines.push(`*4. CUADRILLAS CON MAYOR BRECHA VS META*`);
+      const cuadsBrecha = Array.from(cuadStats.entries())
+        .map(([tech, st]) => {
+          const req = Math.ceil((metaPct / 100) * st.total);
+          const faltan = Math.max(0, req - st.efec);
+          const pct = st.total > 0 ? Math.round((st.efec / st.total) * 100) : 0;
+          return { tech, ...st, faltan, pct };
+        })
+        .filter(c => c.faltan > 0)
+        .sort((a, b) => (b.faltan - a.faltan) || (a.pct - b.pct));
+
+      if (cuadsBrecha.length === 0) {
+        lines.push(`- Todas las cuadrillas alcanzaron la meta del ${metaPct.toFixed(0)}%.`);
+      } else {
+        cuadsBrecha.forEach(c => {
+          lines.push(`- *${c.tech}:* ${c.efec}/${c.total} (${c.pct}%) — faltaron ${c.faltan} OT.`);
+        });
+      }
+      lines.push('');
+
+      // 5. TIEMPO DE DIFERENCIA ENTRE ÓRDENES ASIGNADAS POR CUADRILLA
+      lines.push(`*5. TIEMPO DE ASIGNACIÓN DE ÓRDENES POR CUADRILLA (${targetDate})*`);
+      const asigPorCuadrilla = new Map();
+      records.forEach(rec => {
+        const evs = extractAssignmentEventsForCuadrilla(rec, targetDate);
+        evs.forEach(ev => {
+          if (!asigPorCuadrilla.has(ev.cuadrilla)) asigPorCuadrilla.set(ev.cuadrilla, []);
+          asigPorCuadrilla.get(ev.cuadrilla).push(ev);
+        });
+      });
+
+      if (asigPorCuadrilla.size === 0) {
+        lines.push(`- No se encontraron registros con "Estado: Asignada" en el historial para la fecha ${targetDate}.`);
+      } else {
+        const sortedCuads = Array.from(asigPorCuadrilla.keys()).sort((a, b) => a.localeCompare(b, 'es', { numeric: true }));
+        sortedCuads.forEach(cuadName => {
+          const list = asigPorCuadrilla.get(cuadName);
+          // Deduplicar por número de orden y timestamp exacto
+          const uniqueMap = new Map();
+          list.forEach(item => {
+            const k = `${item.orden}|${item.ts}`;
+            if (!uniqueMap.has(k)) uniqueMap.set(k, item);
+          });
+          const ordered = Array.from(uniqueMap.values()).sort((a, b) => a.ts - b.ts);
+
+          lines.push(`*${cuadName}* (${ordered.length} orden${ordered.length === 1 ? '' : 'es'} asignada${ordered.length === 1 ? '' : 's'}):`);
+          ordered.forEach((ev, idx) => {
+            const ordLabel = `${ordinalEtiqueta(idx + 1)} ORDEN ASIGNADA`;
+            const refTag = ev.codigo ? ` [COD: ${ev.codigo}]` : (ev.orden ? ` [OT: ${ev.orden}]` : '');
+            if (idx === 0) {
+              lines.push(`- ${ordLabel}: *${ev.hora}*${refTag}`);
+            } else {
+              const prevEv = ordered[idx - 1];
+              const diffText = formatDiffHorasMinutos(ev.ts - prevEv.ts);
+              lines.push(`- ${ordLabel}: *${ev.hora}* — DESPUÉS DE *${diffText}* (desde ${prevEv.hora}) FUE ASIGNADO${refTag}`);
+            }
+          });
+          lines.push('');
+        });
+      }
+
+      document.getElementById('rcOutputTextarea').value = lines.join('\n').trim();
     }
 
     // ===== Plantilla para Telegram =====
@@ -3996,7 +4376,7 @@
 
       if (upper === 'COORDINADO') {
         return `
-          <span style="background-color: #5DFF00; border-color: #36B300;" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase text-black border shadow-xs ring-1 ring-black/15">
+          <span style="background-color: #5DFF00; border-color: #36B300;" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase text-black border shadow-xs ring-1 ring-black/15">
             <i data-lucide="clock" class="w-3.5 h-3.5 text-black shrink-0 stroke-[2.5]"></i>
             ${escapeHtml(upper)}
           </span>
@@ -4005,7 +4385,7 @@
 
       if (lower === 'en camino') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-sm shadow-fuchsia-500/30 ring-1 ring-fuchsia-700/40">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white shadow-sm shadow-fuchsia-500/30 ring-1 ring-fuchsia-700/40">
             <span class="relative flex h-2 w-2">
               <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-80"></span>
               <span class="relative inline-flex rounded-full h-2 w-2 bg-white"></span>
@@ -4017,7 +4397,7 @@
 
       if (lower === 'en proceso' || lower === 'iniciada') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/30 ring-1 ring-indigo-700/40">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-indigo-600 to-blue-600 text-white shadow-sm shadow-indigo-500/30 ring-1 ring-indigo-700/40">
             <span class="w-2 h-2 rounded-full bg-cyan-300 animate-pulse"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4026,7 +4406,7 @@
 
       if (lower === 'finalizada' || lower === 'completada' || lower === 'atendida' || lower === 'cerrada') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/25 ring-1 ring-emerald-700/30">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-sm shadow-emerald-500/25 ring-1 ring-emerald-700/30">
             <span class="w-2 h-2 rounded-full bg-white"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4035,7 +4415,7 @@
 
       if (lower === 'regestión' || lower === 'regestion') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-rose-800 to-red-900 text-white shadow-sm shadow-rose-900/30 ring-1 ring-rose-950/40">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-gradient-to-r from-rose-800 to-red-900 text-white shadow-sm shadow-rose-900/30 ring-1 ring-rose-950/40">
             <span class="w-2 h-2 rounded-full bg-rose-300"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4044,7 +4424,7 @@
 
       if (lower === 'agendada') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-sky-50 text-sky-800 border border-sky-300/90 shadow-2xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-sky-50 text-sky-800 border border-sky-300/90 shadow-2xs">
             <span class="w-2 h-2 rounded-full bg-sky-500"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4053,7 +4433,7 @@
 
       if (lower === 'pendiente' || lower === 'asignada' || lower === 'registrada') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-amber-50 text-amber-800 border border-amber-300/90 shadow-2xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-amber-50 text-amber-800 border border-amber-300/90 shadow-2xs">
             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4062,7 +4442,7 @@
 
       if (lower.includes('cancel') || lower.includes('anulad') || lower.includes('suspend') || upper === 'AUSENTE' || upper === 'ZONA PELIGROSA') {
         return `
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-rose-50 text-rose-700 border border-rose-300 shadow-2xs">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide uppercase bg-rose-50 text-rose-700 border border-rose-300 shadow-2xs">
             <span class="w-2 h-2 rounded-full bg-rose-600"></span>
             ${escapeHtml(upper)}
           </span>
@@ -4070,7 +4450,7 @@
       }
 
       return `
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-700 border border-slate-300">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase bg-slate-100 text-slate-700 border border-slate-300">
           <span class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
           ${escapeHtml(upper || '-')}
         </span>
@@ -4128,503 +4508,369 @@
       document.getElementById('modalOrderStatus').innerHTML = renderStatusBadge(estadoVal);
       document.getElementById('modalOrderClient').textContent = `${rec['Cliente'] || 'Cliente'} • DNI/Doc: ${docVal} • Cod: ${codVal}`;
 
-      const metaParts = [];
-      if (sourceLabel) metaParts.push(`Fuente: ${sourceLabel}`);
-      if (rec['FECHA_HORA_GUARDADO']) metaParts.push(`Guardado: ${rec['FECHA_HORA_GUARDADO']}`);
-      else if (rec._addedAt) metaParts.push(`Incorporado a la base: ${rec._addedAt}`);
-      document.getElementById('modalAddedMeta').textContent = metaParts.join(' • ');
+      if (sourceLabel) {
+        document.getElementById('modalAddedMeta').textContent = `Fuente: ${sourceLabel}${rec['FECHA_HORA_GUARDADO'] ? ` • Guardado: ${rec['FECHA_HORA_GUARDADO']}` : ''}`;
+      } else {
+        document.getElementById('modalAddedMeta').textContent = rec._addedAt ? `Incorporado a la base: ${rec._addedAt}` : '';
+      }
 
-      const modalBody = document.getElementById('modalBody');
-      modalBody.innerHTML = buildDetailPanelHtml({ ...rec, 'Nº': orderNum, 'Estado': estadoVal });
-
-      const modal = document.getElementById('detailModal');
-      modal.classList.remove('hidden');
+      document.getElementById('modalBody').innerHTML = buildDetailPanelHtml(rec);
+      document.getElementById('detailModal').classList.remove('hidden');
       lucide.createIcons();
     }
 
     function openDetailModal(orderNumber) {
       const rec = masterRecords.find(r => String(r['Nº']) === String(orderNumber));
       if (!rec) return;
-      openDetailModalFromObject(rec, 'Base Principal (DATA)');
+      openDetailModalFromObject(rec, '');
     }
 
     function closeDetailModal() {
       document.getElementById('detailModal').classList.add('hidden');
     }
 
-    const WIN_HEADERS = [
-      "OrdenId", "TipoOrden", "TipoTraba", "Motivo Trabajo", "F.Soli", "Cliente", "Tipo", "TipoClienId",
-      "Producto", "Cuadrilla", "F.Visita", "Estado", "Direccion", "Localidad", "Provincia", "Direccion1",
-      "FechaUltiEsta", "IdenServi", "Region", "Zona", "Empresa", "Pais", "Tipo Ubicación", "Ubicación",
-      "CodiSeguiClien", "CodiSegui", "Tipo Documento", "Número Documento", "Email", "TeleMovilNume",
-      "TeleFijoNume", "Prioridad", "FechaFinVisi", "FechaIniVisi", "Motivo Cancelación", "Motivo Finalización",
-      "Motivo Anulación", "Motivo Suspensión", "Georeferencia", "Datos Técnicos", "Proveedeor",
-      "Sector Operativo", "Motivo", "Motivo Regestión", "Id de Proyecto", "Código Postal"
-    ];
-
-    function toExcelSerialDate(dateStr) {
-      if (!dateStr || typeof dateStr !== 'string') return '';
-      const s = dateStr.trim();
-      if (!s) return '';
-
-      let year, month, day, hour = 0, minute = 0, second = 0;
-
-      const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?)?$/);
-      if (mIso) {
-        year = parseInt(mIso[1], 10);
-        month = parseInt(mIso[2], 10);
-        day = parseInt(mIso[3], 10);
-        hour = mIso[4] ? parseInt(mIso[4], 10) : 0;
-        minute = mIso[5] ? parseInt(mIso[5], 10) : 0;
-        second = mIso[6] ? parseInt(mIso[6], 10) : 0;
-      } else {
-        let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
-        if (m) {
-          const p1 = parseInt(m[1], 10);
-          const p2 = parseInt(m[2], 10);
-          year = parseInt(m[3], 10);
-          hour = m[4] ? parseInt(m[4], 10) : 0;
-          minute = m[5] ? parseInt(m[5], 10) : 0;
-          second = m[6] ? parseInt(m[6], 10) : 0;
-
-          if (p1 > 12) {
-            day = p1;
-            month = p2;
-          } else if (p2 > 12) {
-            month = p1;
-            day = p2;
-          } else {
-            day = p1;
-            month = p2;
-          }
-        } else {
-          m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
-          if (m) {
-            month = parseInt(m[1], 10);
-            day = parseInt(m[2], 10);
-            year = parseInt(m[3], 10);
-            hour = m[4] ? parseInt(m[4], 10) : 0;
-            minute = m[5] ? parseInt(m[5], 10) : 0;
-            second = m[6] ? parseInt(m[6], 10) : 0;
-            const ampm = m[7].toUpperCase();
-            if (ampm === 'PM' && hour < 12) hour += 12;
-            if (ampm === 'AM' && hour === 12) hour = 0;
-          } else {
-            return s;
-          }
-        }
-      }
-
-      const utcMs = Date.UTC(year, month - 1, day, hour, minute, second);
-      const excelEpochMs = Date.UTC(1899, 11, 30, 0, 0, 0);
-      const serial = (utcMs - excelEpochMs) / 86400000;
-      return Number(serial.toFixed(10));
-    }
-
-    function buildWinRowFromRecord(rec) {
-      const vals = new Array(WIN_HEADERS.length).fill('');
-      const getCol = (name) => String(rec[name] || '').trim();
-
-      const estadoWordsRegex = /^(Agendada|Pendiente|Asignada|Finalizada|Cancelada|Anulada|Suspendida|En camino|En proceso|Iniciada|En ejecución|Atendida|Cerrada|Registrada|Regestión|Regestion)$/i;
-      const geoRegex = /^-?\d+\.\d+\s*,\s*-?\d+\.\d+$/;
-      const dateRegex = /^(?:\d{1,2}\/\d{1,2}\/\d{4}|\d{4}-\d{2}-\d{2})/;
-
-      const paisEmpresaRaw = getCol('País / Empresa');
-      let paisExt = '';
-      let empresaExt = '';
-      if (paisEmpresaRaw.includes('/')) {
-        const peParts = paisEmpresaRaw.split('/').map(p => p.trim());
-        paisExt = peParts[0] || '';
-        empresaExt = peParts[1] || '';
-      } else if (paisEmpresaRaw) {
-        if (/^per[úu]$/i.test(paisEmpresaRaw)) {
-          paisExt = paisEmpresaRaw;
-        } else {
-          empresaExt = paisEmpresaRaw;
-        }
-      }
-      if (!paisExt) paisExt = 'Perú';
-      if (!empresaExt) empresaExt = 'GESTIÓN PROVINCIA';
-
-      const ubicacionRaw = getCol('Ubicación');
-      let ubicacionExt = ubicacionRaw;
-      if (ubicacionRaw.includes(';')) {
-        const uParts = ubicacionRaw.split(';').map(p => p.trim()).filter(Boolean);
-        ubicacionExt = uParts[uParts.length - 1] || ubicacionRaw;
-      } else if (/^Domicilio\s*-\s*Domicilio Particular$/i.test(ubicacionRaw)) {
-        ubicacionExt = 'Domicilio Particular';
-      }
-
-      const rawDir = getCol('Dirección');
-
-      let locCol = getCol('Localidad');
-      let provPart = getCol('Provincia');
-      if (!locCol && rawDir) {
-        const parenMatch = rawDir.match(/\(([^)]+)\)/);
-        if (parenMatch) {
-          const pParts = parenMatch[1].split(',').map(p => p.trim()).filter(Boolean);
-          if (pParts.length >= 2) {
-            locCol = pParts[1];
-            if (!provPart) provPart = pParts[2] || pParts[1];
-          } else if (pParts.length === 1) {
-            locCol = pParts[0];
-          }
-        }
-      }
-      let locPart = locCol;
-      if (locCol.includes(',')) {
-        const parts = locCol.split(',').map(p => p.trim());
-        locPart = parts[0] || '';
-        if (!provPart && parts[1]) provPart = parts[1];
-      } else if (locCol.includes('/')) {
-        const parts = locCol.split('/').map(p => p.trim());
-        locPart = parts[0] || '';
-        if (!provPart && parts[1]) provPart = parts[1];
-      } else if (locCol.includes('-')) {
-        const parts = locCol.split('-').map(p => p.trim());
-        locPart = parts[0] || '';
-        if (!provPart && parts[1]) provPart = parts[1];
-      }
-
-      const regZonaRaw = getCol('Región / Zona');
-      let regionExt = regZonaRaw;
-      let zonaExt = '';
-      if (regZonaRaw.includes(';')) {
-        const rzParts = regZonaRaw.split(';').map(p => p.trim());
-        regionExt = rzParts[0] || '';
-        zonaExt = rzParts[1] || '';
-      } else if (regZonaRaw.includes('/')) {
-        const rzParts = regZonaRaw.split('/').map(p => p.trim());
-        regionExt = rzParts[0] || '';
-        zonaExt = rzParts[1] || '';
-      }
-
-      if (!zonaExt) {
-        const dirMatch = rawDir.match(/\(([^,]+)/);
-        if (dirMatch) zonaExt = dirMatch[1].trim();
-      }
-
-      const fechaEstadoRaw = getCol('Fecha Estado');
-      const fechaUltiEstaSerial = toExcelSerialDate(fechaEstadoRaw);
-      const fechaSoliSerial = toExcelSerialDate(getCol('Fecha Solicitud'));
-      const fechaVisitaSerial = toExcelSerialDate(getCol('Fecha Visita'));
-
-      let clienteColVal = getCol('Cliente');
-      if (estadoWordsRegex.test(clienteColVal) || geoRegex.test(clienteColVal) || dateRegex.test(clienteColVal)) {
-        clienteColVal = '';
-      }
-      clienteColVal = clienteColVal.replace(/\s*\((Multifamiliar|Residencial|Corporativo|Unifamiliar)\)\s*$/i, '').trim();
-
-      let estadoColVal = getCol('Estado');
-      if (!estadoWordsRegex.test(estadoColVal) && estadoColVal.length > 25) {
-        estadoColVal = '';
-      }
-
-      const codiSeguiVal = getCol('Código De Seguimiento');
-
-      const motivoRaw = getCol('Motivo');
-      let motivoExt = motivoRaw;
-      if (motivoRaw.includes(';')) {
-        motivoExt = motivoRaw.split(';')[0].trim();
-      }
-
-      const prioridadOrigen = getCol('Prioridad');
-      const emailDestino = prioridadOrigen || getCol('Email');
-      const suscripcionExt = getCol('Suscripción');
-
-      const tipoOrdenExt = getCol('Tipo Orden');
-      const tipoTrabajoExt = getCol('Tipo Trabajo');
-      const motivoTrabajoExt = getCol('Motivo Trabajo');
-      let sectorOperativoExt = getCol('Sector Operativo');
-
-      if (estadoWordsRegex.test(sectorOperativoExt) || geoRegex.test(sectorOperativoExt)) {
-        sectorOperativoExt = '';
-      }
-
-      let geoExt = getCol('Georeferencia');
-      if (!geoRegex.test(geoExt)) {
-        geoExt = '';
-      }
-
-      const datosTecnicosExt = getCol('Datos Técnicos');
-
-      WIN_HEADERS.forEach((h, idx) => {
-        let val = '';
-
-        switch (h) {
-          case 'OrdenId':
-            val = getCol('Nº');
-            break;
-          case 'TipoOrden':
-            val = tipoOrdenExt;
-            break;
-          case 'TipoTraba':
-            val = tipoTrabajoExt;
-            break;
-          case 'Motivo Trabajo':
-            val = motivoTrabajoExt;
-            break;
-          case 'F.Soli':
-            val = fechaSoliSerial;
-            break;
-          case 'Cliente':
-            val = clienteColVal;
-            break;
-          case 'Tipo':
-            val = getCol('Tipo Ubicación');
-            break;
-          case 'TipoClienId':
-            val = '';
-            break;
-          case 'Producto':
-            val = getCol('Producto');
-            break;
-          case 'Cuadrilla':
-            val = getCol('Cuadrilla');
-            break;
-          case 'F.Visita':
-            val = fechaVisitaSerial;
-            break;
-          case 'Estado':
-            val = estadoColVal;
-            break;
-          case 'Direccion':
-          case 'Direccion1':
-            val = rawDir;
-            break;
-          case 'Localidad':
-            val = locPart;
-            break;
-          case 'Provincia':
-            val = provPart;
-            break;
-          case 'FechaUltiEsta':
-            val = fechaUltiEstaSerial;
-            break;
-          case 'IdenServi':
-            val = suscripcionExt;
-            break;
-          case 'Region':
-            val = regionExt;
-            break;
-          case 'Zona':
-            val = zonaExt || sectorOperativoExt;
-            break;
-          case 'Empresa':
-            val = empresaExt;
-            break;
-          case 'Pais':
-            val = paisExt;
-            break;
-          case 'Tipo Ubicación':
-            val = '';
-            break;
-          case 'Ubicación':
-            val = ubicacionExt;
-            break;
-          case 'CodiSeguiClien':
-            val = getCol('Cod Seguimiento Cliente');
-            break;
-          case 'CodiSegui':
-            val = codiSeguiVal;
-            break;
-          case 'Tipo Documento':
-            val = getCol('Tipo Documento');
-            break;
-          case 'Número Documento':
-            val = getCol('Número Documento');
-            break;
-          case 'Email':
-            val = emailDestino;
-            break;
-          case 'TeleMovilNume':
-            val = getCol('Móvil');
-            break;
-          case 'TeleFijoNume':
-            val = getCol('Fijo');
-            break;
-          case 'Prioridad':
-            val = prioridadOrigen;
-            break;
-          case 'FechaFinVisi':
-          case 'FechaIniVisi':
-            val = '';
-            break;
-          case 'Motivo Cancelación':
-            val = getCol('Motivo de Cancelación');
-            break;
-          case 'Motivo Finalización':
-            val = getCol('Motivo de Finalización');
-            break;
-          case 'Motivo Anulación':
-            val = getCol('Motivo de Anulación');
-            break;
-          case 'Motivo Suspensión':
-            val = getCol('Motivo de Suspensión');
-            break;
-          case 'Georeferencia':
-            val = geoExt;
-            break;
-          case 'Datos Técnicos':
-            val = datosTecnicosExt;
-            break;
-          case 'Proveedeor':
-            val = getCol('Proveedeor') || 'TECSYCOM';
-            break;
-          case 'Sector Operativo':
-            val = sectorOperativoExt;
-            break;
-          case 'Motivo':
-            val = motivoExt;
-            break;
-          case 'Motivo Regestión':
-            val = getCol('Motivo Regestión');
-            break;
-          case 'Id de Proyecto':
-            val = '';
-            break;
-          case 'Código Postal':
-            val = getCol('Código Postal');
-            break;
-          default:
-            val = getCol(h);
-            break;
-        }
-
-        vals[idx] = val !== undefined && val !== null ? val : '';
+    function copyNewOrderNumbers() {
+      if (pendingNewRecords.length === 0) return;
+      const list = pendingNewRecords.map(r => r['Nº']).join('\n');
+      navigator.clipboard.writeText(list).then(() => {
+        showToast(`${pendingNewRecords.length} números de orden copiados al portapapeles.`, 'success');
       });
-
-      return vals;
-    }
-
-    async function ensureExcelJS() {
-      if (window.ExcelJS) return window.ExcelJS;
-      const urls = [
-        'https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js',
-        'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js'
-      ];
-      for (const u of urls) {
-        try {
-          await new Promise((res, rej) => {
-            const s = document.createElement('script');
-            s.src = u;
-            s.onload = res;
-            s.onerror = rej;
-            document.head.appendChild(s);
-          });
-          if (window.ExcelJS) return window.ExcelJS;
-        } catch (e) {}
-      }
-      throw new Error('No se pudo cargar la librería ExcelJS.');
-    }
-
-    async function exportBaseWin() {
-      if (masterRecords.length === 0) {
-        showToast('No hay registros en la base para exportar a Excel Base WIN.', 'warning');
-        return;
-      }
-
-      try {
-        const ExcelJS = await ensureExcelJS();
-        const wb = new ExcelJS.Workbook();
-        const ws = wb.addWorksheet('Hoja de Datos', {
-          properties: { tabColor: { argb: 'FF004C99' } }
-        });
-
-        ws.getCell('A1').value = 'Consulta ordenes de Trabajo';
-        ws.getCell('A1').font = { name: 'Calibri', size: 11, bold: true };
-
-        for (let i = 2; i <= 7; i++) ws.addRow([]);
-
-        const headerRow = ws.getRow(8);
-        WIN_HEADERS.forEach((h, i) => {
-          const cell = headerRow.getCell(i + 1);
-          cell.value = h;
-          cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF004C99' } };
-          cell.alignment = { horizontal: 'center', vertical: 'center' };
-        });
-
-        masterRecords.forEach((rec, rIdx) => {
-          const rowData = buildWinRowFromRecord(rec);
-          ws.addRow(rowData);
-          const dataRow = ws.getRow(9 + rIdx);
-          WIN_HEADERS.forEach((_, i) => {
-            dataRow.getCell(i + 1).font = { name: 'Calibri', size: 10 };
-          });
-        });
-
-        ws.columns.forEach(col => {
-          let maxLen = 10;
-          col.eachCell({ includeEmpty: true }, cell => {
-            if (cell.value) maxLen = Math.max(maxLen, String(cell.value).length);
-          });
-          col.width = Math.min(Math.max(maxLen + 3, 12), 35);
-        });
-
-        const buf = await wb.xlsx.writeBuffer();
-        const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        const d = new Date();
-        const p = n => String(n).padStart(2, '0');
-        a.href = url;
-        a.download = `misOrdenesdeTrabajo${p(d.getDate())}-${p(d.getMonth() + 1)}-${d.getFullYear()}.xlsx`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(url), 2000);
-
-        showToast('¡Excel Base WIN exportado con las 46 columnas!');
-      } catch (e) {
-        console.error(e);
-        showToast('Error al exportar Excel Base WIN: ' + e.message, 'error');
-      }
     }
 
     function exportToExcel() {
       if (masterRecords.length === 0) {
-        showToast('No hay registros en la base para exportar.', 'warning');
+        showToast('No hay registros en la Base Principal para exportar.', 'warning');
         return;
       }
 
-      const exportRows = masterRecords.map(rec => {
-        const cleanRow = {};
+      const rows = masterRecords.map(rec => {
+        const cleanObj = {};
         EXPECTED_HEADERS.forEach(h => {
-          cleanRow[h] = rec[h] || '';
+          cleanObj[h] = rec[h] || '';
         });
-        cleanRow['Observación Persistente'] = rec._virtualObservaciones || '';
-        cleanRow['Estado Carga'] = rec._isRecent ? 'RECIEN AGREGADO' : 'BASE';
-        cleanRow['Fecha Incorporación'] = rec._addedAt || '';
-        return cleanRow;
+        return cleanObj;
       });
 
-      const worksheet = XLSX.utils.json_to_sheet(exportRows);
+      const worksheet = XLSX.utils.json_to_sheet(rows, { header: EXPECTED_HEADERS });
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, worksheet, 'Ordenes_Consolidadas');
 
-      const dateStr = new Date().toISOString().slice(0, 10);
-      XLSX.writeFile(workbook, `Ordenes_SGI_${dateStr}.xlsx`);
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      XLSX.writeFile(workbook, `Base_Ordenes_SGI_${dateStamp}.xlsx`);
       showToast('Archivo Excel descargado correctamente.', 'success');
     }
 
-    function copyNewOrderNumbers() {
-      if (pendingNewRecords.length === 0) return;
-      const text = pendingNewRecords.map(r => r['Nº']).join('\n');
+    // =========================================================================
+    // EXPORTAR BASE WIN (46 columnas exactas según plantilla Base_Ordenes_SGI)
+    // =========================================================================
+    const BASE_WIN_HEADERS = [
+      'OrdenId', 'CodiSeguiClien', 'DOCUMENTO', 'ESTADO', 'CUADRILLA',
+      'FECHA_SOLICITUD', 'PAIS', 'NOMBRE_CLIENTE', 'SEGMENTO', 'SERVICIO',
+      'TIPO_UBI', 'MOTIVO_REG', 'ZONA', 'TIPO_ORDEN', 'TIPO_TRABAJO',
+      'MOTIVO_TRAB', 'LOCALIDAD', 'DIRECCION', 'COD_SEG', 'FECHA_VISITA',
+      'REGION', 'TIPO_DOC', 'PRIORIDAD', 'TELF1', 'TELF2',
+      'INICIO_VISITA', 'FIN_VISITA', 'MOTIVO_CANC', 'MOTIVO_FIN', 'MOTIVO_ANUL',
+      'MOTIVO_SUSP', 'GEOREFERENCIA', 'PROVEEDOR', 'ID_PROYECTO', 'COD_POSTAL',
+      'MOTIVO', 'DATOS_TECNICOS', 'FECHA_ESTADO', 'SUSCRIPCION', 'HISTORIAL',
+      'CORREO', 'FECHA_MODIF', 'TURNO', 'NOM_TECNICO', 'FECHA_DESCARGA',
+      'OBSERVACIONES'
+    ];
 
-      const temp = document.createElement('textarea');
-      temp.value = text;
-      document.body.appendChild(temp);
-      temp.select();
-      document.execCommand('copy');
-      document.body.removeChild(temp);
+    function normalizeDdMmYyyyHhMm(raw) {
+      if (raw === null || raw === undefined) return '';
+      const s = String(raw).replace(/^'+/, '').trim();
+      if (!s) return '';
 
-      showToast(`Se copiaron ${pendingNewRecords.length} números de orden al portapapeles.`, 'success');
+      let m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+      if (m) {
+        const dd = m[1].padStart(2, '0');
+        const mm = m[2].padStart(2, '0');
+        const yyyy = m[3];
+        const hh = (m[4] || '00').padStart(2, '0');
+        const mi = (m[5] || '00').padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+      }
+
+      m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+      if (m) {
+        const yyyy = m[1];
+        const mm = m[2].padStart(2, '0');
+        const dd = m[3].padStart(2, '0');
+        const hh = (m[4] || '00').padStart(2, '0');
+        const mi = (m[5] || '00').padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${mi}`;
+      }
+
+      return s;
+    }
+
+    function normalizeFechaModifBaseWin(raw) {
+      if (raw === null || raw === undefined) return '';
+      const s = String(raw).replace(/^'+/, '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (m) {
+        return `${m[1].padStart(2, '0')}/${m[2].padStart(2, '0')}/${m[3]}`;
+      }
+      const mIso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (mIso) {
+        return `${mIso[3].padStart(2, '0')}/${mIso[2].padStart(2, '0')}/${mIso[1]}`;
+      }
+      return s;
+    }
+
+    function formatNowDdMmYyyyHhMm() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function computeTurnoBaseWin(fechaSolicitudFormatted) {
+      const m = String(fechaSolicitudFormatted || '').match(/^\d{2}\/\d{2}\/\d{4}\s+(\d{2}):(\d{2})$/);
+      if (!m) return '';
+      const totalMins = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+      if (totalMins >= 8 * 60 && totalMins <= 11 * 60 + 59) return '08AM-12PM';
+      if (totalMins >= 12 * 60 && totalMins <= 15 * 60 + 59) return '12PM-16PM';
+      if (totalMins >= 16 * 60 && totalMins <= 20 * 60) return '16PM-20PM';
+      return '';
+    }
+
+    function extractNomTecnicoBaseWin(cuadrillaRaw) {
+      const s = String(cuadrillaRaw || '').trim();
+      if (!s) return '';
+      const m = s.match(/^P\s*\d+\s+TECSYCOM\s+SGI\s+(.+)$/i);
+      return m ? m[1].trim() : s;
+    }
+
+    function extractObservacionesBaseWin(rec) {
+      const estadoUpper = String(rec['Estado'] || '').toUpperCase().trim();
+      if (estadoUpper !== 'FINALIZADA') return '';
+
+      const hist = String(rec['Historial de Estados'] || '');
+      const items = hist.split(';').map(x => x.trim()).filter(Boolean);
+
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (/Estado:\s*Finalizada/i.test(items[i])) {
+          const obsMatch = items[i].match(/Observacion:\s*(.+)$/i);
+          if (obsMatch && obsMatch[1]) {
+            return obsMatch[1].trim();
+          }
+        }
+      }
+      return '';
+    }
+
+    function getBaseWinStyleByEstado(estadoUpper) {
+      const baseFont = { name: 'Calibri', sz: 10, bold: false, color: { rgb: '000000' } };
+      const borderThin = {
+        top: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        bottom: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        left: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        right: { style: 'thin', color: { rgb: 'D9D9D9' } }
+      };
+
+      if (estadoUpper === 'FINALIZADA') {
+        return {
+          fill: { patternType: 'solid', fgColor: { rgb: 'E2EFDA' } },
+          font: { ...baseFont, color: { rgb: '1E4620' } },
+          border: borderThin
+        };
+      }
+      if (estadoUpper === 'EN PROCESO' || estadoUpper === 'EN CAMINO' || estadoUpper === 'INICIADA') {
+        return {
+          fill: { patternType: 'solid', fgColor: { rgb: 'FCE4D6' } },
+          font: { ...baseFont, color: { rgb: '833C0C' } },
+          border: borderThin
+        };
+      }
+      if (estadoUpper === 'COORDINADO') {
+        return {
+          fill: { patternType: 'solid', fgColor: { rgb: 'D9E1F2' } },
+          font: { ...baseFont, color: { rgb: '1F4E78' } },
+          border: borderThin
+        };
+      }
+      if (estadoUpper === 'AGENDADA') {
+        return {
+          fill: { patternType: 'solid', fgColor: { rgb: 'FFF2CC' } },
+          font: { ...baseFont, color: { rgb: '7F6000' } },
+          border: borderThin
+        };
+      }
+      if (estadoUpper.includes('CANCEL') || estadoUpper.includes('ANULAD') || estadoUpper.includes('SUSPEND') || estadoUpper === 'REPROGRAMA') {
+        return {
+          fill: { patternType: 'solid', fgColor: { rgb: 'FCE4EC' } },
+          font: { ...baseFont, color: { rgb: '880E4F' } },
+          border: borderThin
+        };
+      }
+      return {
+        fill: { patternType: 'solid', fgColor: { rgb: 'FFFFFF' } },
+        font: baseFont,
+        border: borderThin
+      };
+    }
+
+    function loadStyledXlsxLibrary() {
+      if (window.XLSX && window.XLSX.utils && window.__xlsxBundleLoaded) {
+        return Promise.resolve(window.XLSX);
+      }
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js';
+        script.onload = () => {
+          window.__xlsxBundleLoaded = true;
+          resolve(window.XLSX);
+        };
+        script.onerror = () => reject(new Error('No se pudo cargar la librería de estilos Excel'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function exportBaseWin() {
+      if (!masterRecords || masterRecords.length === 0) {
+        showToast('No hay registros en la Base Principal para exportar Base WIN.', 'warning');
+        return;
+      }
+
+      const fechaDescargaNow = formatNowDdMmYyyyHhMm();
+
+      const rowsData = masterRecords.map(rec => {
+        const estadoUpper = String(rec['Estado'] || '').toUpperCase().trim();
+        const cuadrilla = String(rec['Cuadrilla'] || '').trim();
+        const fechaSolicitud = normalizeDdMmYyyyHhMm(rec['Fecha Solicitud']);
+        const fechaVisita = normalizeDdMmYyyyHhMm(rec['Fecha Visita']);
+        const inicioVisita = normalizeDdMmYyyyHhMm(rec['Inicio de Visita']);
+        const finVisita = normalizeDdMmYyyyHhMm(rec['Fin de Visita']);
+        const fechaEstado = normalizeDdMmYyyyHhMm(rec['Fecha Estado']);
+        const turno = computeTurnoBaseWin(fechaSolicitud);
+        const nomTecnico = extractNomTecnicoBaseWin(cuadrilla);
+        const observaciones = extractObservacionesBaseWin(rec);
+
+        const row = [
+          String(rec['Nº'] || '').trim(),
+          String(rec['Cod Seguimiento Cliente'] || '').trim(),
+          normalizeExactDni(rec['Número Documento']),
+          estadoUpper,
+          cuadrilla,
+          fechaSolicitud,
+          String(rec['País / Empresa'] || '').trim(),
+          String(rec['Cliente'] || '').trim(),
+          String(rec['Producto'] || '').trim(),
+          String(rec['Tipo Ubicación'] || '').trim(),
+          String(rec['Ubicación'] || '').trim(),
+          String(rec['Motivo Regestión'] || '').trim(),
+          String(rec['Sector Operativo'] || '').trim(),
+          String(rec['Tipo Orden'] || '').trim(),
+          String(rec['Tipo Trabajo'] || '').trim(),
+          String(rec['Motivo Trabajo'] || '').trim(),
+          String(rec['Localidad'] || '').trim(),
+          String(rec['Dirección'] || '').trim(),
+          String(rec['Código De Seguimiento'] || '').trim(),
+          fechaVisita,
+          String(rec['Región / Zona'] || '').trim(),
+          String(rec['Tipo Documento'] || '').trim(),
+          String(rec['Prioridad'] || '').trim(),
+          String(rec['Móvil'] || '').trim(),
+          String(rec['Fijo'] || '').trim(),
+          inicioVisita,
+          finVisita,
+          String(rec['Motivo de Cancelación'] || '').trim(),
+          String(rec['Motivo de Finalización'] || '').trim(),
+          String(rec['Motivo de Anulación'] || '').trim(),
+          String(rec['Motivo de Suspensión'] || '').trim(),
+          String(rec['Georeferencia'] || '').trim(),
+          String(rec['Proveedeor'] || '').trim(),
+          String(rec['Id de Proyecto'] || '').trim(),
+          String(rec['Código Postal'] || '').trim(),
+          String(rec['Motivo'] || '').trim(),
+          String(rec['Datos Técnicos'] || '').trim(),
+          fechaEstado,
+          String(rec['Suscripción'] || '').trim(),
+          String(rec['Historial de Estados'] || '').trim(),
+          String(rec['Email'] || '').trim(),
+          normalizeFechaModifBaseWin(rec._updatedAt),
+          turno,
+          nomTecnico,
+          fechaDescargaNow,
+          observaciones
+        ];
+
+        return { estadoUpper, row };
+      });
+
+      let XlsxLib = window.XLSX;
+      try {
+        XlsxLib = await loadStyledXlsxLibrary();
+      } catch (e) {
+        console.warn('Usando SheetJS estándar sin estilos:', e);
+      }
+
+      const aoa = [BASE_WIN_HEADERS, ...rowsData.map(r => r.row)];
+      const ws = XlsxLib.utils.aoa_to_sheet(aoa);
+
+      const headerStyle = {
+        fill: { patternType: 'solid', fgColor: { rgb: '004C99' } },
+        font: { name: 'Calibri', sz: 10, bold: true, color: { rgb: 'FFFFFF' } },
+        alignment: { horizontal: 'center', vertical: 'center' },
+        border: {
+          top: { style: 'thin', color: { rgb: '003366' } },
+          bottom: { style: 'thin', color: { rgb: '003366' } },
+          left: { style: 'thin', color: { rgb: '003366' } },
+          right: { style: 'thin', color: { rgb: '003366' } }
+        }
+      };
+
+      const textColsIdx = new Set([0, 1, 2, 18, 23, 24, 33, 34]);
+      const dateColsIdx = new Set([5, 19, 25, 26, 37, 41, 44]);
+
+      for (let c = 0; c < BASE_WIN_HEADERS.length; c++) {
+        const addr = XlsxLib.utils.encode_cell({ r: 0, c });
+        if (ws[addr]) ws[addr].s = headerStyle;
+      }
+
+      for (let r = 0; r < rowsData.length; r++) {
+        const rowStyle = getBaseWinStyleByEstado(rowsData[r].estadoUpper);
+        for (let c = 0; c < BASE_WIN_HEADERS.length; c++) {
+          const addr = XlsxLib.utils.encode_cell({ r: r + 1, c });
+          if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+          ws[addr].t = 's';
+          if (textColsIdx.has(c) || dateColsIdx.has(c)) {
+            ws[addr].z = '@';
+          }
+          ws[addr].s = {
+            ...rowStyle,
+            alignment: {
+              vertical: 'center',
+              horizontal: (c === 0 || c === 1 || c === 2 || c === 3 || dateColsIdx.has(c) || c === 42) ? 'center' : 'left'
+            }
+          };
+        }
+      }
+
+      ws['!cols'] = BASE_WIN_HEADERS.map((h, idx) => {
+        if (idx === 4 || idx === 43) return { wch: 36 };
+        if (idx === 7) return { wch: 32 };
+        if (idx === 17) return { wch: 42 };
+        if (idx === 38 || idx === 39 || idx === 45) return { wch: 38 };
+        if (idx === 31 || idx === 36) return { wch: 24 };
+        if (dateColsIdx.has(idx)) return { wch: 18 };
+        return { wch: Math.max(h.length + 4, 14) };
+      });
+
+      const wb = XlsxLib.utils.book_new();
+      XlsxLib.utils.book_append_sheet(wb, ws, 'Ordenes_Consolidadas');
+
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+      XlsxLib.writeFile(wb, `Base_WIN_${stamp}.xlsx`);
+      showToast(`Base WIN exportada (${rowsData.length} registros, 46 columnas).`, 'success');
     }
 
     function requestClearBase() {
       if (masterRecords.length === 0) {
-        showToast('La base ya se encuentra vacía.', 'warning');
+        showToast('La Base Principal ya se encuentra vacía.', 'info');
         return;
       }
       const modal = document.getElementById('confirmClearModal');
@@ -4640,17 +4886,13 @@
 
     async function confirmClearBase() {
       masterRecords = [];
-      pendingNewRecords = [];
-      pendingOmitted = [];
-      lastUpdatedStatuses = [];
-      lastMissingRecords = [];
       lastBatchTime = null;
       localStorage.removeItem(STORAGE_KEY);
       closeClearModal();
       dismissComparison();
       refreshAllUI(0);
       await pushMasterRecordsToDataSheet(true);
-      showToast('Se eliminaron todos los registros de la Base Principal en línea (hoja DATA).', 'success');
+      showToast('Base Principal vaciada en línea (hoja DATA).', 'info');
     }
 
     function showToast(message, type = 'info') {
@@ -4658,29 +4900,22 @@
       const toast = document.createElement('div');
 
       const styles = {
-        success: 'bg-slate-900 text-white border-emerald-500',
-        warning: 'bg-slate-900 text-white border-amber-500',
-        error: 'bg-rose-950 text-white border-rose-500',
-        info: 'bg-slate-900 text-white border-brand-500'
+        success: 'bg-slate-900 text-white border-emerald-500/50',
+        error: 'bg-rose-950 text-white border-rose-500/50',
+        warning: 'bg-amber-950 text-amber-50 border-amber-500/50',
+        info: 'bg-slate-800 text-white border-slate-600'
       };
 
-      const iconNames = {
+      const icons = {
         success: 'check-circle-2',
-        warning: 'alert-circle',
-        error: 'x-circle',
+        error: 'alert-circle',
+        warning: 'alert-triangle',
         info: 'info'
       };
 
-      const iconColors = {
-        success: 'text-emerald-400',
-        warning: 'text-amber-400',
-        error: 'text-rose-400',
-        info: 'text-brand-400'
-      };
-
-      toast.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl border-l-4 shadow-lg text-xs sm:text-sm font-medium max-w-md animate-fade-in ${styles[type] || styles.info}`;
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium max-w-sm animate-fade-in ${styles[type] || styles.info}`;
       toast.innerHTML = `
-        <i data-lucide="${iconNames[type] || 'info'}" class="w-4 h-4 shrink-0 ${iconColors[type] || iconColors.info}"></i>
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0 text-brand-400"></i>
         <span>${escapeHtml(message)}</span>
       `;
 
@@ -4695,8 +4930,9 @@
     }
 
     function formatNow() {
-      const d = new Date();
-      return d.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const now = new Date();
+      return now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) +
+        ' · ' + now.toLocaleDateString('es-PE', { day: '2-digit', month: '2-digit' });
     }
 
     function escapeHtml(str) {
@@ -4706,7 +4942,7 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#039;');
+        .replace(/'/g, '&#39;');
     }
   </script>
 </body>
