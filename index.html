@@ -4545,195 +4545,144 @@
 
     function copyTextToClipboard(text) {
       if (navigator.clipboard && window.isSecureContext) {
-        return navigator.clipboard.writeText(text);
+        return navigator.clipboard.writeText(text).catch(() => copyTextFallback(text));
       }
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.focus();
-      ta.select();
-      try { document.execCommand('copy'); } finally { document.body.removeChild(ta); }
-      return Promise.resolve();
+      return Promise.resolve(copyTextFallback(text));
+    }
+
+    function copyTextFallback(text) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
     }
 
     function copyTelegramTemplate(orderNumber) {
       const rec = masterRecords.find(r => String(r['Nº']) === String(orderNumber));
-      if (!rec) return;
-      const text = buildTelegramTemplate(rec);
-      copyTextToClipboard(text)
-        .then(() => showToast(`Plantilla Telegram copiada (Orden ${rec['Nº']}).`, 'success'))
-        .catch(() => showToast('No se pudo copiar al portapapeles.', 'error'));
+      if (!rec) {
+        showToast('No se encontró el registro para generar la plantilla.', 'warning');
+        return;
+      }
+      copyTextToClipboard(buildTelegramTemplate(rec)).then(() => {
+        showToast(`Plantilla de la orden ${rec['Nº']} copiada. Pégala en Telegram.`, 'success');
+      });
     }
 
-    // ===== Plantillas de Gestión (BO / Programación / SGI) =====
-    let gmRec = null;
+    // ===== Plantillas de gestión (réplica de la macro frmPLANTILLAS) =====
+    const GM_CUADRILLAS = [
+      'P 1 TECSYCOM SGI JORGE JESUS CHAFLOQUE SIESQUEN',
+      'P 2 TECSYCOM SGI JONNY RAFAEL VEGA CADILLO',
+      'P 3 TECSYCOM SGI LUIS ANGEL CARRION DIAZ'
+    ];
 
-    const GM_CATS = {
-      bo: 'Back Office (BO)',
-      prog: 'Programación',
-      sgi: 'Cierre / SGI'
+    const GM_CATEGORIAS = {
+      'GESTION BO': ['GESTION BO'],
+      'GESTION PROGRAMACION': ['HABILITAR ZONA', 'STATUS CLIENTE', 'RETIRO ORDEN', 'REQUERIMIENTO DE CARGA'],
+      'GESTION SGI': ['REGESTION', 'CAMBIO CUADRILLA', 'REINICIO DE TAREA']
+    };
+
+    const GM_FIELD_DEFS = {
+      telefono: { label: 'Teléfono', type: 'text' },
+      dni: { label: 'DNI', type: 'text' },
+      contrata: { label: 'Contrata', type: 'text' },
+      cliente: { label: 'Cliente', type: 'text' },
+      codigo: { label: 'Código', type: 'text' },
+      observacion: { label: 'Observación', type: 'text', upper: true },
+      cuadrilla: { label: 'Cuadrilla', type: 'select' },
+      cuadrillas: { label: 'Cuadrillas', type: 'select' },
+      moverCuadrilla: { label: 'Mover a la cuadrilla', type: 'select' },
+      solicitud: { label: 'Solicitud', type: 'text', upper: true },
+      zona: { label: 'Zona', type: 'text', upper: true },
+      estado: { label: 'Estado', type: 'text', upper: true },
+      motivo: { label: 'Motivo', type: 'text', upper: true }
+    };
+
+    const GM_REGESTION = {
+      caption: 'SOLICITAR | MOVER UNA ORDEN A OTRA CUADRILLA',
+      fields: ['codigo', 'cuadrilla', 'contrata', 'motivo', 'observacion'],
+      build: (v) => [`COD: ${v.codigo}`, `Cuadrilla: ${v.cuadrilla}`, `Partner: ${v.contrata}`, `Motivo: ${v.motivo}`, `Observación: ${v.observacion}`].join('\n')
     };
 
     const GM_PLANTILLAS = {
-      bo: [
-        {
-          id: 'bo_no_contesta',
-          label: 'No contesta',
-          fields: [
-            { k: 'tel', label: 'Teléfono llamado', type: 'text', def: r => String(r['Móvil'] || r['Fijo'] || '').replace(/^'+/, '').trim() }
-          ],
-          build: (r, v) =>
-            `Estimado BO, buena tarde.\n` +
-            `Se tomó contacto con el cliente para poder atender el servicio el día de hoy en el tramo horario agendado.\n` +
-            `Se realizó la llamada al ${v.tel || '___'}, en el cual no se obtiene respuesta.\n` +
-            `Por favor su apoyo con la validación con el cliente y gestión correspondiente.\n\n` +
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `CONTACTO: ${v.tel}`
-        },
-        {
-          id: 'bo_sin_cto',
-          label: 'Sin CTO / Sin potencia / Saturado',
-          caption: 'No tiene cobertura en su CTO. No llega potencia o está saturado.',
-          fields: [
-            { k: 'motivo', label: 'Detalle / motivo técnico', type: 'textarea', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Estimado BO, buena tarde.\n` +
-            `Se toma contacto con el cliente para la atención del servicio, pero la cuadrilla nos comenta que no hay cobertura en la zona ni CTO disponible para la instalación del servicio.\n` +
-            `Por favor, agradecemos nos brinden soporte y gestionarlo.\n\n` +
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `MOTIVO: ${v.motivo}\n` +
-            `CUADRILLA: ${String(r['Cuadrilla'] || '').trim().toUpperCase()}`
-        },
-        {
-          id: 'bo_sin_acceso',
-          label: 'Sin acceso al domicilio',
-          fields: [],
-          build: (r) =>
-            `Estimado BO, buena tarde.\n` +
-            `Se tomó contacto con el cliente para poder realizar la instalación.\n` +
-            `La cuadrilla en campo no tiene acceso al domicilio, el cliente no se encuentra presente.\n` +
-            `Agradecemos por favor su apoyo con la gestión correspondiente.\n\n` +
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `CUADRILLA: ${String(r['Cuadrilla'] || '').trim().toUpperCase()}`
-        },
-        {
-          id: 'bo_repro_coord',
-          label: 'Reprogramación coordinada con cliente',
-          fields: [
-            { k: 'fecha', label: 'Fecha acordada (dd/mm/yyyy)', type: 'text', def: () => '' },
-            { k: 'tramo', label: 'Tramo', type: 'select', opts: ['08AM-12PM', '12PM-16PM', '16PM-20PM'], def: () => '08AM-12PM' },
-            { k: 'motivo', label: 'Motivo', type: 'text', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Estimado BO, buena tarde.\n` +
-            `El cliente nos indica que solicita reagendar su orden para el día ${v.fecha || '___'} en el tramo de ${v.tramo}.\n` +
-            `Por favor su apoyo con la gestión y reprogramación en sistema.\n\n` +
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `FECHA / TRAMO: ${v.fecha} | ${v.tramo}\n` +
-            `MOTIVO: ${v.motivo}`
-        },
-        {
-          id: 'bo_desiste',
-          label: 'Cliente desiste del servicio',
-          fields: [
-            { k: 'motivo', label: 'Motivo del desistimiento', type: 'textarea', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Estimado BO, buena tarde.\n` +
-            `Se tomó contacto con el cliente para realizar la atención del servicio, pero nos indica que ya no desea continuar con la instalación.\n` +
-            `Agradecemos por favor su apoyo con la cancelación correspondiente.\n\n` +
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `MOTIVO: ${v.motivo}`
-        }
-      ],
-      prog: [
-        {
-          id: 'prog_repro_hora',
-          label: 'Reprogramación (pedido + fecha y hora)',
-          fields: [
-            { k: 'fh', label: 'Fecha y hora solicitada', type: 'text', def: () => '' },
-            { k: 'motivo', label: 'Motivo', type: 'text', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Buena tarde estimado Programación, solicito su apoyo con la reprogramación por motivo: ${v.motivo || '___'}.\n` +
-            `Pedido: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `Fecha y hora solicitada: ${v.fh}`
-        },
-        {
-          id: 'prog_reasignar',
-          label: 'Reasignación de cuadrilla',
-          fields: [
-            { k: 'cuad_nueva', label: 'Nueva cuadrilla', type: 'text', def: () => '' },
-            { k: 'motivo', label: 'Motivo', type: 'text', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Buena tarde estimado Programación, solicito su apoyo con la reasignación de la orden.\n` +
-            `Pedido: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `Cuadrilla actual: ${String(r['Cuadrilla'] || '').trim().toUpperCase()}\n` +
-            `Nueva cuadrilla: ${(v.cuad_nueva || '').toUpperCase()}\n` +
-            `Motivo: ${v.motivo}`
-        },
-        {
-          id: 'prog_adelanto',
-          label: 'Adelanto / cambio de tramo hoy',
-          fields: [
-            { k: 'tramo', label: 'Nuevo tramo', type: 'select', opts: ['08AM-12PM', '12PM-16PM', '16PM-20PM'], def: () => '08AM-12PM' }
-          ],
-          build: (r, v) =>
-            `Buena tarde estimado Programación, cliente confirma disponibilidad para atenderse hoy en el tramo ${v.tramo}.\n` +
-            `Pedido: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `Cuadrilla: ${String(r['Cuadrilla'] || '').trim().toUpperCase()}`
-        }
-      ],
-      sgi: [
-        {
-          id: 'sgi_cierre',
-          label: 'Observación de cierre (SGI)',
-          fields: [
-            { k: 'cto', label: 'CTO / Puerto', type: 'text', def: () => '' },
-            { k: 'ont', label: 'Serie ONT', type: 'text', def: () => '' },
-            { k: 'pot', label: 'Potencia óptica (dBm)', type: 'text', def: () => '' }
-          ],
-          build: (r, v) =>
-            `PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()} | OT: ${String(r['Nº'] || '').trim()}\n` +
-            `CLIENTE: ${String(r['Cliente'] || '').trim().toUpperCase()}\n` +
-            `CTO/PUERTO: ${v.cto} | ONT: ${v.ont} | POTENCIA: ${v.pot}\n` +
-            `CUADRILLA: ${String(r['Cuadrilla'] || '').trim().toUpperCase()} — INSTALACIÓN CONFORME.`
-        },
-        {
-          id: 'sgi_estado_manual',
-          label: 'Solicitud de cambio de estado en SGI',
-          fields: [
-            { k: 'estado_req', label: 'Estado solicitado', type: 'select', opts: ['EN CAMINO', 'EN PROCESO', 'FINALIZADA', 'REPROGRAMA', 'CANCELADA'], def: () => 'FINALIZADA' },
-            { k: 'obs', label: 'Observación', type: 'textarea', def: () => '' }
-          ],
-          build: (r, v) =>
-            `Estimados, por favor su apoyo actualizando estado en SGI:\n` +
-            `OT: ${String(r['Nº'] || '').trim()} | PEDIDO: ${String(r['Cod Seguimiento Cliente'] || '').trim()}\n` +
-            `ESTADO SOLICITADO: ${v.estado_req}\n` +
-            `CUADRILLA: ${String(r['Cuadrilla'] || '').trim().toUpperCase()}\n` +
-            `OBS: ${v.obs}`
-        }
-      ]
+      'GESTION BO': {
+        caption: 'REPROGRAMACION | CANCELACION | AUSENTE | CAMBIO DE TRAMO',
+        fields: ['telefono', 'dni', 'contrata', 'cliente', 'codigo', 'observacion'],
+        build: (v) => [`Teléfono: ${v.telefono}`, `DNI: ${v.dni}`, `Partner: ${v.contrata}`, `Cliente: ${v.cliente}`, `Código/Ticket: ${v.codigo}`, `OBS: ${v.observacion}`].join('\n')
+      },
+      'HABILITAR ZONA': {
+        caption: 'ACTIVAR RUTA BLOQUEADA | MOVER RUTA A OTRA ZONA',
+        fields: ['cuadrilla', 'contrata', 'solicitud', 'zona', 'observacion'],
+        build: (v) => [`Cuadrilla: ${v.cuadrilla}`, `Contrata: ${v.contrata}`, `Solicitud: ${v.solicitud}`, `Zona: ${v.zona}`, `OBS: ${v.observacion}`].join('\n')
+      },
+      'STATUS CLIENTE': {
+        caption: 'REFERIDO | QUE SEA ATENDIDO POR UN TECNICO | DNI + REQ + FOTO',
+        fields: ['dni', 'estado'],
+        build: (v) => [`DNI: ${v.dni}`, `Estado: ${v.estado}`].join('\n')
+      },
+      'RETIRO ORDEN': {
+        caption: 'TEC SATURADO | VARIAS ORDENES EN UN MISMO TRAMO',
+        fields: ['dni', 'cuadrilla', 'motivo'],
+        build: (v) => [`DNI: ${v.dni}`, `Cuadrilla: ${v.cuadrilla}`, `Motivo: ${v.motivo}`].join('\n')
+      },
+      'REQUERIMIENTO DE CARGA': {
+        caption: 'SOLICITAR | ADICIONALES',
+        fields: ['contrata', 'zona', 'cuadrillas'],
+        build: (v) => [`Partner: ${v.contrata}`, `Zona: ${v.zona}`, `Cuadrillas: ${v.cuadrillas}`].join('\n')
+      },
+      'REGESTION': GM_REGESTION,
+      'REINICIO DE TAREA': GM_REGESTION,
+      'CAMBIO CUADRILLA': {
+        caption: 'CAMBIO DE TRAMO | ADELANTAR TRAMO SUPERIOR A INFERIOR 08AM-12PM <- 16PM-20PM',
+        fields: ['codigo', 'moverCuadrilla', 'contrata', 'motivo', 'observacion'],
+        build: (v) => [`COD: ${v.codigo}`, `Mover a la cuadrilla: ${v.moverCuadrilla}`, `Partner: ${v.contrata}`, `Motivo: ${v.motivo}`, `Observación: ${v.observacion}`].join('\n')
+      }
     };
+
+    let gmState = {};
+
+    function gmZonaPorCuadrilla(c) {
+      if (c === GM_CUADRILLAS[0]) return 'CHICLAYO - ESTE 1';
+      if (c === GM_CUADRILLAS[1] || c === GM_CUADRILLAS[2]) return 'CHICLAYO - CENTRO 1';
+      return '';
+    }
 
     function openGestionModal(orderNumber) {
       const rec = masterRecords.find(r => String(r['Nº']) === String(orderNumber));
-      if (!rec) return;
-      gmRec = rec;
-      document.getElementById('gmSubtitle').textContent =
-        `Orden Nº ${rec['Nº']} • Pedido ${rec['Cod Seguimiento Cliente'] || '-'} • ${rec['Cliente'] || ''}`;
-      const catSel = document.getElementById('gmCategoria');
-      catSel.innerHTML = Object.entries(GM_CATS).map(([k, v]) => `<option value="${k}">${escapeHtml(v)}</option>`).join('');
-      gmOnCategoria();
+      if (!rec) {
+        showToast('No se encontró el registro.', 'warning');
+        return;
+      }
+      const g = (k) => String(rec[k] == null ? '' : rec[k]).replace(/^'+/, '').trim();
+      const cuad = g('Cuadrilla');
+      gmState = {
+        telefono: g('Móvil') || g('Fijo'),
+        dni: g('Número Documento'),
+        cliente: g('Cliente').replace(/\s*\((Multifamiliar|Residencial|Corporativo|Unifamiliar)\)\s*$/i, '').trim(),
+        codigo: g('Cod Seguimiento Cliente'),
+        contrata: 'TECSYCOM',
+        solicitud: '',
+        zona: '',
+        estado: '',
+        motivo: '',
+        observacion: '',
+        cuadrilla: cuad,
+        cuadrillas: cuad,
+        moverCuadrilla: '',
+        _sector: g('Sector Operativo').toUpperCase()
+      };
+
+      document.getElementById('gmSubtitle').textContent = `Orden ${g('Nº')} • ${gmState.cliente || 'Cliente'} • DNI ${gmState.dni || '-'}`;
+      document.getElementById('gmCategoria').innerHTML = '<option value="">Selecciona categoría</option>' +
+        Object.keys(GM_CATEGORIAS).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      document.getElementById('gmOpcion').innerHTML = '<option value="">Selecciona plantilla</option>';
+      document.getElementById('gmCaption').classList.add('hidden');
+      document.getElementById('gmFields').innerHTML = '';
+      document.getElementById('gmResultado').value = '';
+
       const modal = document.getElementById('gestionModal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -4744,62 +4693,89 @@
       const modal = document.getElementById('gestionModal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
-      gmRec = null;
     }
 
     function gmOnCategoria() {
       const cat = document.getElementById('gmCategoria').value;
-      const opSel = document.getElementById('gmOpcion');
-      opSel.innerHTML = (GM_PLANTILLAS[cat] || []).map(p => `<option value="${p.id}">${escapeHtml(p.label)}</option>`).join('');
-      gmOnOpcion();
+      const opts = GM_CATEGORIAS[cat] || [];
+      document.getElementById('gmOpcion').innerHTML = '<option value="">Selecciona plantilla</option>' +
+        opts.map(o => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
+      document.getElementById('gmCaption').classList.add('hidden');
+      document.getElementById('gmFields').innerHTML = '';
+      document.getElementById('gmResultado').value = '';
     }
 
-    function gmCurrentPlantilla() {
-      const cat = document.getElementById('gmCategoria').value;
-      const id = document.getElementById('gmOpcion').value;
-      return (GM_PLANTILLAS[cat] || []).find(p => p.id === id) || null;
+    function gmSelectOptions(key) {
+      const list = GM_CUADRILLAS.slice();
+      const cur = gmState[key];
+      if (cur && !list.includes(cur)) list.unshift(cur);
+      return '<option value=""></option>' + list.map(c => `<option value="${escapeHtml(c)}"${c === cur ? ' selected' : ''}>${escapeHtml(c)}</option>`).join('');
     }
 
     function gmOnOpcion() {
-      const p = gmCurrentPlantilla();
-      const cap = document.getElementById('gmCaption');
-      const box = document.getElementById('gmFields');
-      if (!p || !gmRec) { box.innerHTML = ''; return; }
-      if (p.caption) { cap.textContent = p.caption; cap.classList.remove('hidden'); }
-      else { cap.classList.add('hidden'); }
+      const opcion = document.getElementById('gmOpcion').value;
+      const def = GM_PLANTILLAS[opcion];
+      const captionEl = document.getElementById('gmCaption');
+      const fieldsEl = document.getElementById('gmFields');
+      if (!def) {
+        captionEl.classList.add('hidden');
+        fieldsEl.innerHTML = '';
+        document.getElementById('gmResultado').value = '';
+        return;
+      }
 
-      box.innerHTML = p.fields.map(f => {
-        const defVal = escapeHtml(f.def ? f.def(gmRec) : '');
-        const span = f.type === 'textarea' ? 'sm:col-span-2' : '';
-        if (f.type === 'select') {
-          const opts = f.opts.map(o => `<option value="${escapeHtml(o)}" ${o === defVal ? 'selected' : ''}>${escapeHtml(o)}</option>`).join('');
-          return `<div class="${span}"><label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">${escapeHtml(f.label)}</label>
-            <select data-gm-key="${f.k}" onchange="gmRender()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-500">${opts}</select></div>`;
-        }
-        if (f.type === 'textarea') {
-          return `<div class="${span}"><label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">${escapeHtml(f.label)}</label>
-            <textarea data-gm-key="${f.k}" rows="2" oninput="gmRender()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-500 resize-y">${defVal}</textarea></div>`;
-        }
-        return `<div class="${span}"><label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">${escapeHtml(f.label)}</label>
-          <input data-gm-key="${f.k}" type="text" value="${defVal}" oninput="gmRender()" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-500" /></div>`;
+      if (opcion === 'HABILITAR ZONA') gmState.zona = gmState._sector || gmState.zona;
+      if (opcion === 'REQUERIMIENTO DE CARGA') gmState.zona = gmZonaPorCuadrilla(gmState.cuadrillas);
+
+      captionEl.textContent = def.caption;
+      captionEl.classList.remove('hidden');
+
+      fieldsEl.innerHTML = def.fields.map(key => {
+        const fd = GM_FIELD_DEFS[key];
+        const wide = (key === 'observacion' || key === 'cuadrilla' || key === 'cuadrillas' || key === 'moverCuadrilla') ? 'sm:col-span-2' : '';
+        const cls = 'w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-violet-500';
+        const control = fd.type === 'select'
+          ? `<select data-gm="${key}" onchange="gmOnInput(this)" class="${cls}">${gmSelectOptions(key)}</select>`
+          : `<input data-gm="${key}" type="text" value="${escapeHtml(gmState[key] || '')}" oninput="gmOnInput(this)" class="${cls}" />`;
+        return `<div class="${wide}"><label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">${escapeHtml(fd.label)}</label>${control}</div>`;
       }).join('');
-      gmRender();
+
+      gmActualizar();
     }
 
-    function gmRender() {
-      const p = gmCurrentPlantilla();
-      if (!p || !gmRec) return;
-      const vals = {};
-      document.querySelectorAll('#gmFields [data-gm-key]').forEach(el => { vals[el.dataset.gmKey] = el.value.trim(); });
-      document.getElementById('gmResultado').value = p.build(gmRec, vals);
+    function gmOnInput(el) {
+      const key = el.getAttribute('data-gm');
+      const fd = GM_FIELD_DEFS[key];
+      if (fd && fd.type === 'text' && fd.upper) {
+        const pos = el.selectionStart;
+        el.value = el.value.toUpperCase();
+        try { el.setSelectionRange(pos, pos); } catch (e) {}
+      }
+      gmState[key] = el.value;
+
+      if (key === 'cuadrillas' && document.getElementById('gmOpcion').value === 'REQUERIMIENTO DE CARGA') {
+        gmState.zona = gmZonaPorCuadrilla(el.value);
+        const zonaEl = document.querySelector('#gmFields [data-gm="zona"]');
+        if (zonaEl) zonaEl.value = gmState.zona;
+      }
+      gmActualizar();
+    }
+
+    function gmActualizar() {
+      const def = GM_PLANTILLAS[document.getElementById('gmOpcion').value];
+      document.getElementById('gmResultado').value = def ? def.build(gmState) : '';
     }
 
     function gmCopiar() {
-      const text = document.getElementById('gmResultado').value;
-      if (!text) return;
-      copyTextToClipboard(text)
-        .then(() => showToast('Plantilla copiada al portapapeles.', 'success'))
-        .catch(() => showToast('No se pudo copiar al portapapeles.', 'error'));
+      const opcion = document.getElementById('gmOpcion').value;
+      if (!opcion) {
+        showToast('Selecciona una plantilla.', 'warning');
+        return;
+      }
+      gmActualizar();
+      copyTextToClipboard(document.getElementById('gmResultado').value).then(() => {
+        showToast('Plantilla copiada correctamente.', 'success');
+      });
     }
 
     function renderStatusBadge(status) {
