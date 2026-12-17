@@ -5513,8 +5513,12 @@
     sirena();
     setTimeout(() => {
       if (!activo || !window.speechSynthesis) { hablando = false; return; }
-      const nombre = String(rec['Cliente'] || '').replace(/[.,;:()\-_\/]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase() || 'sin nombre';
-      const u = new SpeechSynthesisUtterance('Se alerta orden en dilación del cliente ' + nombre);
+      // Solo se pronuncia lo que va después de "SGI" (omite "P 1 TECSYCOM SGI", "P 2 ...", etc.)
+      const nombre = String(rec['Cuadrilla'] || '').trim()
+        .replace(/^.*?\bSGI\b/i, '')
+        .replace(/[.,;:()\-_\/]+/g, ' ').replace(/\s+/g, ' ').trim()
+        .toLowerCase() || 'sin asignar';
+      const u = new SpeechSynthesisUtterance('Se alerta orden en dilación de la cuadrilla ' + nombre);
       u.lang = 'es-PE';
       const voz = mejorVoz();
       if (voz) { u.voice = voz; u.lang = voz.lang; }
