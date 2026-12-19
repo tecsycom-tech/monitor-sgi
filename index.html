@@ -2444,6 +2444,9 @@
       const i = h.indexOf('País / Empresa');
       if (i === -1) return EXPECTED_HEADERS.slice();
       h.splice(i, 0, 'Tipo Trabajo', 'Cliente');
+      // Columna visual de numeración de atención por técnico, justo antes de Cuadrilla
+      const iCuad = h.indexOf('Cuadrilla');
+      if (iCuad !== -1) h.splice(iCuad, 0, '#ATENCION');
       return h;
     }
 
@@ -2481,6 +2484,9 @@
 
         if (idx === 0) {
           return `<th class="py-2.5 px-3.5 whitespace-nowrap sticky left-[116px] z-30 bg-slate-100 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.06)] text-slate-800">${escapeHtml(displayLabel)}</th>`;
+        }
+        if (header === '#ATENCION') {
+          return `<th class="py-2.5 px-3.5 whitespace-nowrap text-center text-slate-800" title="Número de atención por técnico (1, 2, 3...). En naranja: el último registro atendido de la cuadrilla">#</th>`;
         }
         if (header === 'Estado') {
           return `
@@ -3231,6 +3237,14 @@
       return EXPECTED_HEADERS.find(h => h.toLowerCase() === clean) || null;
     }
 
+    function normalizeForCompare(v) {
+      return String(v === undefined || v === null ? '' : v)
+        .replace(/^'+/, '')
+        .replace(/[\s\u00a0]+/g, ' ')
+        .trim()
+        .toLowerCase();
+    }
+
     async function processPastedData() {
       const textarea = document.getElementById('pasteInput');
       const raw = textarea.value;
@@ -3319,8 +3333,9 @@
 
           for (const header of EXPECTED_HEADERS) {
             if (header === 'Nº') continue;
-            const oldVal = String(existingRec[header] || '').trim();
-            const newVal = String(rec[header] || '').trim();
+            // Comparación tolerante: ignora apóstrofes iniciales, espacios/saltos de línea repetidos y mayúsculas
+            const oldVal = normalizeForCompare(existingRec[header]);
+            const newVal = normalizeForCompare(rec[header]);
 
             if (oldVal !== newVal) {
               existingRec[header] = rec[header] || '';
@@ -3368,6 +3383,10 @@
         }
       }
 
+      if (updatedRecordsInfo.length > 0) {
+        console.table(updatedRecordsInfo.map(u => ({ Nº: u.id, columnas: u.changedFields.join(', '), de: u.from, a: u.to })));
+      }
+
       pendingNewRecords = newOnes;
       pendingOmitted = existingOnes;
       lastUpdatedStatuses = updatedRecordsInfo;
@@ -3384,6 +3403,21 @@
           `Se actualizaron en línea ${updatedRecordsInfo.length} registro${updatedRecordsInfo.length === 1 ? '' : 's'} existente${updatedRecordsInfo.length === 1 ? '' : 's'} en la hoja DATA.`,
           'info'
         );
+      }
+
+      // El recuadro de comparación solo se muestra cuando hay registros NUEVOS para agregar.
+      // Las actualizaciones de existentes ya se aplican en la tabla y avisan con el mensaje en línea,
+      // y los registros que ya no figuran en Megalogic abren su propia ventana de alerta.
+      if (newOnes.length === 0) {
+        document.getElementById('comparisonSection').classList.add('hidden');
+        lucide.createIcons();
+        if (updatedRecordsInfo.length === 0 && missingNow.length === 0) {
+          showToast('Sin cambios: todos los registros pegados ya existían.', 'info');
+        }
+        if (missingNow.length > 0) {
+          openMissingMegalogicModal(missingNow);
+        }
+        return;
       }
 
       renderComparisonPanel();
@@ -3991,7 +4025,7 @@
       if (enriched.length === 0) {
         tbody.innerHTML = `
           <tr>
-            <td colspan="${EXPECTED_HEADERS.length + 3}" class="py-10 text-center text-slate-500 text-sm">
+            <td colspan="${EXPECTED_HEADERS.length + 4}" class="py-10 text-center text-slate-500 text-sm">
               No se encontraron órdenes que coincidan con los filtros aplicados.
             </td>
           </tr>
@@ -4038,13 +4072,17 @@
         const cellsHtml = getDisplayHeaders().map((header, idx) => {
           const val = rec[header] || '';
 
+          if (header === '#ATENCION') {
+            const seqA = atencionSeqMap.get(String(rec['Nº'] || '').trim());
+            const seqAHtml = seqA
+              ? `<span class="inline-flex items-center justify-center min-w-[24px] h-6 px-1.5 rounded-full text-[11px] font-extrabold border ${seqA.isLast ? 'bg-brand-500 text-white border-brand-700 ring-2 ring-brand-200' : 'bg-slate-100 text-slate-700 border-slate-300'}" title="Atención N° ${seqA.n} de ${seqA.total} de esta cuadrilla (${escapeHtml(seqA.fecha)})${seqA.isLast ? ' • ÚLTIMO registro atendido' : ''}">${seqA.n}</span>`
+              : '<span class="text-slate-300">-</span>';
+            return `<td class="py-1.5 px-3.5 whitespace-nowrap text-center">${seqAHtml}</td>`;
+          }
+
           if (idx === 0) {
             const wasUpdated = Boolean(rec._updatedAt && Array.isArray(rec._changedFields) && rec._changedFields.length > 0);
             const hasObs = Boolean(rec._virtualObservaciones);
-            const seq = atencionSeqMap.get(String(rec['Nº'] || '').trim());
-            const seqHtml = seq
-              ? `<span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1 rounded-full text-[10px] font-extrabold border ${seq.isLast ? 'bg-brand-500 text-white border-brand-700 ring-2 ring-brand-200' : 'bg-slate-100 text-slate-700 border-slate-300'}" title="Atención N° ${seq.n} de ${seq.total} de esta cuadrilla (${escapeHtml(seq.fecha)})${seq.isLast ? ' • ÚLTIMO registro atendido' : ''}">${seq.n}</span>`
-              : '';
             const notasOrden = getNotasDeOrden(rec['Nº']);
             let notaHtml = '';
             if (notasOrden.length > 0) {
@@ -4059,13 +4097,11 @@
             return `
               <td class="py-1.5 px-3.5 whitespace-nowrap sticky left-[116px] z-10 ${stickyBg} group-hover:bg-slate-100/90 border-r ${isMissing || isTimeAlert ? 'border-rose-300' : 'border-slate-200'} shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
                 <div class="flex items-center gap-1.5">
-                  ${seqHtml}
                   <span class="font-bold ${isMissing || isTimeAlert ? 'text-rose-800' : 'text-slate-900'}">${escapeHtml(val)}</span>
                   ${notaHtml}
                   ${hasObs ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-brand-100 text-brand-700 border border-brand-300" title="OBS: ${escapeHtml(rec._virtualObservaciones)}">OBS</span>` : ''}
                   ${isMissing ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-rose-600 text-white animate-pulse" title="Alerta: este registro ya no figura en el sistema Megalogic (detectado ${escapeHtml(rec._missingDetectedAt || '')})">OT NO FIGURA</span>` : ''}
                   ${isRecent && !isMissing ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">NUEVO</span>` : ''}
-                  ${wasUpdated && !isMissing ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300" title="Columnas actualizadas (${escapeHtml(rec._updatedAt)}): ${escapeHtml(rec._changedFields.join(', '))}">ACT</span>` : ''}
                 </div>
               </td>
             `;
